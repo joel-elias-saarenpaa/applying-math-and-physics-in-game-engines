@@ -4,7 +4,8 @@ Linkki kurssimateriaali-repoon: https://repo.kamit.fi/ttv24sp/matematiikan-ja-fy
 
 Tämä repo on kurssin **työtila ja palautuskanava** (C++/GLM + tehtävät). Virallinen kurssiarvosana kirjataan opintorekisteriin ([Tutkintosääntö, §27]).
 
-Author: **TODO: LAITA OMA NIMI JA RYHMÄTUNNUS TÄHÄN**
+Author: Elias Saarenpää TTV23SP
+**TODO: LAITA OMA NIMI JA RYHMÄTUNNUS TÄHÄN**
 
 # Tehtävälista
 
@@ -36,10 +37,8 @@ Deadline: **31.12.2026 klo 23:59**
 # Kloonaus
 
 ```
-git clone https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/opiskelijat/matti_meikalainen.git
+git clone https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/opiskelijat/eliassaarenpaa2.git
 ```
-
-(Korvaa polku omalla `etunimi_sukunimi`-reposi URL:lla.)
 
 # Building (Linux)
 
