@@ -1,6 +1,4 @@
-<<<<<<< HEAD
 int main() {
-=======
 #include <stdio.h>
 #include <mikroplot/window.h>
 
@@ -13,6 +11,5 @@ int main() {
 		window.drawCircle({ 0,0 }, 3.0f);
 		window.update();
 	}
->>>>>>> ca7143b5ba4a409db0c4c93b76dafb95684e861d
 	return 0;
 }
