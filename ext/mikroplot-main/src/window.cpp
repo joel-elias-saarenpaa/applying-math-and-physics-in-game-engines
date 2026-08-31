@@ -27,7 +27,7 @@
 #include <mikroplot/window.h>
 #include <glad/gl.h>		// Include glad
 #if defined(WIN32) || defined(_WIN32)
-#include <Windows.h>
+#include <windows.h>
 #endif
 #include <GLFW/glfw3.h>		// Include glfw
 #include <string>
