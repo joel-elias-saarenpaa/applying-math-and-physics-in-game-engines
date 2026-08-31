@@ -12,11 +12,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(MIKROPLOT_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory("ext/mikroplot-main")
 
+add_subdirectory("ext/imgui-master")
+add_subdirectory("ext/glm-master")
+
 # Include polut + filet:
 include_directories("include")
 file(GLOB_RECURSE GAME_MAT_PHYS_INC_FILES "./include/*.h")
 
 # suoritattavat sovellukset:
-add_executable(hello_world notebooks/main_hello_world.cpp ${GAME_MAT_PHYS_INC_FILES})
-target_link_libraries(hello_world mikroplot)
-
+add_subdirectory("notebooks")
+add_subdirectory("submissions")

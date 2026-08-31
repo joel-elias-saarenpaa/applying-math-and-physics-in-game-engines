@@ -13,7 +13,7 @@ Laita täppä päälle, kun olet tehnyt tehtävän valmiiksi.
 
 [Matematiikan tehtävät](https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/kurssimateriaali/-/blob/main/assignments/matematiikan_ohjelmoinnin_tehtavat.md):
 
-- [ ] Tehtävä 0: Repositoryn kuntoon laittaminen
+- [x] Tehtävä 0: Repositoryn kuntoon laittaminen
 - [ ] Tehtävä 1: Funktioiden kuvaajien piirtäminen
 - [ ] Tehtävä 2: Numeerinen integrointi Newtonin menetelmällä
 - [ ] Tehtävä 3: Vektorien ja matriisien toiminnallisuuden ohjelmointi
