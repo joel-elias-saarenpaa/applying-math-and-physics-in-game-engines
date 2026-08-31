@@ -1,4 +1,3 @@
-int main() {
 #include <stdio.h>
 #include <mikroplot/window.h>
 
