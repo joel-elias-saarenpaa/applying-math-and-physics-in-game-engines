@@ -1,6 +1,7 @@
 #include <mikroplot/window.h>
 
 #include <cmath>
+#include <cfloat>
 #include <functional>
 #include <numbers>
 
