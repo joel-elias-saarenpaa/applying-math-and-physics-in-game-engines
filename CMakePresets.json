@@ -1,0 +1,143 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 4,
+    "minor": 2,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "installDir": "${sourceDir}/install/${presetName}",
+      "cacheVariables": {
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "plat-windows",
+      "hidden": true,
+      "inherits": "base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "plat-linux",
+      "hidden": true,
+      "inherits": "base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "ninja-clang-cl-debug",
+      "displayName": "Ninja - Debug (clang-cl)",
+      "inherits": "plat-windows",
+      "generator": "Ninja",
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_LINKER": "lld-link"
+      }
+    },
+    {
+      "name": "ninja-clang-cl-release",
+      "displayName": "Ninja - Release (clang-cl)",
+      "inherits": "ninja-clang-cl-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "ninja-clang-gnu-debug",
+      "displayName": "Ninja - Debug (clang/clang++, GNU-style)",
+      "inherits": "plat-linux",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++"
+      }
+    },
+    {
+      "name": "vs2026-msvc",
+      "displayName": "Visual Studio 2026 (MSVC, x64)",
+      "inherits": "plat-windows",
+      "generator": "Visual Studio 18 2026",
+      "architecture": {
+        "value": "x64"
+      },
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release;RelWithDebInfo"
+      }
+    },
+    {
+      "name": "vs2026-clangcl",
+      "displayName": "Visual Studio 2026 (ClangCL toolset, x64)",
+      "inherits": "plat-windows",
+      "generator": "Visual Studio 18 2026",
+      "architecture": {
+        "value": "x64"
+      },
+      "toolset": {
+        "value": "ClangCL"
+      },
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Release;RelWithDebInfo"
+      }
+    },
+    {
+      "name": "vs2026-clangcl-arm64",
+      "displayName": "Visual Studio 2026 (ClangCL toolset, ARM64)",
+      "inherits": "vs2026-clangcl",
+      "architecture": {
+        "value": "ARM64"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "ninja-clang-cl-debug",
+      "configurePreset": "ninja-clang-cl-debug"
+    },
+    {
+      "name": "ninja-clang-cl-release",
+      "configurePreset": "ninja-clang-cl-release"
+    },
+    {
+      "name": "ninja-clang-gnu-debug",
+      "configurePreset": "ninja-clang-gnu-debug"
+    },
+    {
+      "name": "vs2026-msvc-debug",
+      "configurePreset": "vs2026-msvc",
+      "configuration": "Debug"
+    },
+    {
+      "name": "vs2026-msvc-release",
+      "configurePreset": "vs2026-msvc",
+      "configuration": "Release"
+    },
+    {
+      "name": "vs2026-clangcl-debug",
+      "configurePreset": "vs2026-clangcl",
+      "configuration": "Debug"
+    },
+    {
+      "name": "vs2026-clangcl-release",
+      "configurePreset": "vs2026-clangcl",
+      "configuration": "Release"
+    }
+  ]
+}
