@@ -2,6 +2,7 @@
 #include "math/tests.h"
 
 #include <vector>
+#include <cfloat>
 
 int main() {
 	static const float FLT_ERROR = FLT_EPSILON;
