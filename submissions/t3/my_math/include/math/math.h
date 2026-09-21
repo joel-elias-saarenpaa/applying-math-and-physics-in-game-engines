@@ -3,6 +3,7 @@
 #include <string>
 #include <cmath> // sqrt
 #include <cassert>
+#include <cfloat>
 
 namespace math {
 	// Typedef for vector 2
