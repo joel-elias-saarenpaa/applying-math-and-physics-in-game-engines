@@ -14,7 +14,7 @@ Laita täppä päälle, kun olet tehnyt tehtävän valmiiksi.
 
 - [x] Tehtävä 0: Repositoryn kuntoon laittaminen
 - [x] Tehtävä 1: Funktioiden kuvaajien piirtäminen
-- [ ] Tehtävä 2: Numeerinen integrointi Newtonin menetelmällä
+- [x] Tehtävä 2: Numeerinen integrointi Newtonin menetelmällä
 - [ ] Tehtävä 3: Vektorien ja matriisien toiminnallisuuden ohjelmointi
 - [ ] Tehtävä 4: Separated axis theorem
 
