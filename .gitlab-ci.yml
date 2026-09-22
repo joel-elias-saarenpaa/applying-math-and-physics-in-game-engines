@@ -47,7 +47,7 @@ test-job:
     - cd build
     - cmake ../
     - cmake --build . -- -j24
-    - ./test_math > test_log.txt
+    - ./submissions/t3/t3 > test_log.txt
   artifacts:
     paths:
       - build/test_log.txt
