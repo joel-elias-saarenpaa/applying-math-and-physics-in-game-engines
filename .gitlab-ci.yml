@@ -10,14 +10,15 @@ build-linux:
   script:
     - mkdir build
     - cd build
-    - cmake -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=../bin_linux -DCMAKE_BUILD_TYPE=Release ../
+    - cmake -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=../bin_linux
+      -DCMAKE_BUILD_TYPE=Release ../
     - cmake --build . -- -j24
   #artifacts:
   #  paths:
   #   - bin_linux
 
-###################################################################################
-# Windows build
+  ###################################################################################
+  # Windows build
 build-windows:
   stage: build
   tags:
@@ -26,12 +27,30 @@ build-windows:
   script:
     - mkdir build
     - cd build
-    - cmake -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=../bin_win -DCMAKE_TOOLCHAIN_FILE=../CMake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release ../
+    - cmake -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=../bin_win
+      -DCMAKE_TOOLCHAIN_FILE=../CMake/mingw-w64-x86_64.cmake
+      -DCMAKE_BUILD_TYPE=Release ../
     - cmake --build . -- -j24
   #artifacts:
   #  paths:
   #   - bin_win
-  
+
+  ###################################################################################
+  # Test job
+test-job:
+  stage: test
+  tags:
+    - build_server
+    - linux
+  script:
+    - mkdir build
+    - cd build
+    - cmake ../
+    - cmake --build . -- -j24
+    - ./test_math > test_log.txt
+  artifacts:
+    paths:
+      - build/test_log.txt
 
 #test-job:
 #  stage: test
@@ -43,4 +62,3 @@ build-windows:
 #  artifacts:
 #    paths:
 #      - build/testreport.md
-      
