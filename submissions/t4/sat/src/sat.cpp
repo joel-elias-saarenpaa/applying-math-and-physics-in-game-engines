@@ -450,7 +450,7 @@ static void test_y_intersect_on_sweep_pairs(CollisionSystem2D *system) {
     const bool y_overlap = (aay <= bby) && (bay <= aby);
     if (y_overlap) {
       broad->broad_collisions[broad->num_broad_collisions++] = *pair;
-      printf("COLLISION!\n");
+      // printf("COLLISION!\n");
     }
   }
 }
@@ -465,9 +465,36 @@ static void broad_phase(CollisionSystem2D *system) {
   test_y_intersect_on_sweep_pairs(system);
 }
 
+static void narrow_phase(CollisionSystem2D *system) {
+  CollisionSystem2D::Frame::BroadPhase *broad = &system->frame.broad_phase;
+
+  for (uint32_t i = 0; i < broad->num_broad_collisions; ++i) {
+    ColliderPair *pair = &broad->broad_collisions[i];
+
+    CollisionSystem2D::Type a_type = system->types[pair->a];
+    CollisionSystem2D::Type b_type = system->types[pair->b];
+
+    if (a_type == CollisionSystem2D::Circle &&
+        b_type == CollisionSystem2D::Circle) {
+      // Both are circles, do circle collision test
+      math::vec2 pos_a = system->positions[pair->a];
+      math::vec2 pos_b = system->positions[pair->b];
+      float rad_a = system->circles[pair->a].radius;
+      float rad_b = system->circles[pair->b].radius;
+
+      // If the distance between the circles is smaller than their combined
+      // radius, they must be colliding
+      if (math::length(pos_b - pos_a) <= rad_a + rad_b) {
+        printf("CIRCLE COLLISION!\n");
+      }
+    }
+  }
+}
+
 void detect_collisions(CollisionSystem2D *system) {
   prepare_frame(system);
   broad_phase(system);
+  narrow_phase(system);
 }
 
 } // namespace SAT

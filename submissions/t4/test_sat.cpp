@@ -1,16 +1,14 @@
 #include "sat/sat.h"
 
-#include <ctime>
+#include <chrono>
 #include <mikroplot/window.h>
 #include <numbers>
-#include <time.h>
 
 using namespace SAT;
 
-double time_now(void) {
-  struct timespec ts;
-  timespec_get(&ts, TIME_UTC);
-  return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+double time_now() {
+  using clock = std::chrono::steady_clock;
+  return std::chrono::duration<double>(clock::now().time_since_epoch()).count();
 }
 
 const std::vector<mikroplot::RGBA> COLOR_PALETTE = {
@@ -139,9 +137,11 @@ int main() {
 
   CollisionSystem2D *cs = new CollisionSystem2D();
 
-  Collider circle_col = create_collider_circle_2d(cs, 1.0f, {-10.0f, 0.0f});
-  Collider quad_col = create_collider_quad_2d(cs, {2.0f, 2.0f}, {-2.0f, -2.0f});
-  Collider convex_col = create_collider_convex_2d(cs, get_triangle_verts(2.0f));
+  Collider circle_col_a = create_collider_circle_2d(cs, 1.0f, {-10.0f, -0.5f});
+  Collider circle_col_b = create_collider_circle_2d(cs, 1.0f, {10.0f, 0.5f});
+  // Collider quad_col = create_collider_quad_2d(cs, {2.0f, 2.0f}, {-2.0f,
+  // -2.0f}); Collider convex_col = create_collider_convex_2d(cs,
+  // get_triangle_verts(2.0f));
 
   float dt = 0.0f;
   double t0 = time_now();
@@ -152,15 +152,18 @@ int main() {
     t0 = t1;
     t += dt;
 
-    set_position(cs, circle_col, math::vec2{std::sin(t) * 10.0f, 0.0f});
-    set_scale(cs, circle_col, 1.0f + 0.5f * std::sin(t));
-    rotate(cs, quad_col, PI / 4.0f * dt);
-    const float omega = 2.0f; // rad/s
-    math::vec2 pos =
-        math::vec2{std::cos(t * omega), std::sin(t * omega)} * 5.0f;
-    set_position(cs, convex_col, pos);
-    rotate(cs, convex_col, PI * dt);
-    set_scale(cs, quad_col, 1.5f + 0.5f * std::sin(t));
+    set_position(cs, circle_col_a,
+                 math::vec2{std::sin(t * 0.5f) * 3.0f, -0.8f});
+    set_position(cs, circle_col_b,
+                 math::vec2{-std::sin(t * 0.5f) * 3.0f, 0.8f});
+    set_scale(cs, circle_col_a, 1.0f + 0.5f * std::sin(t));
+    // rotate(cs, quad_col, PI / 4.0f * dt);
+    // const float omega = 2.0f; // rad/s
+    // math::vec2 pos =
+    //     math::vec2{std::cos(t * omega), std::sin(t * omega)} * 5.0f;
+    // set_position(cs, convex_col, pos);
+    // rotate(cs, convex_col, PI * dt);
+    // set_scale(cs, quad_col, 1.5f + 0.5f * std::sin(t));
 
     detect_collisions(cs);
 
@@ -180,15 +183,16 @@ int main() {
 
     // mikroplot_draw_positions(&w, cs);
     mikroplot_draw_colliders(&w, cs);
-    mikroplot_draw_bboxes(&w, cs);
-    mikroplot_draw_bphase_collisions(&w, cs);
+    // mikroplot_draw_bboxes(&w, cs);
+    // mikroplot_draw_bphase_collisions(&w, cs);
 
     w.update();
   }
 
-  destroy_collider(cs, circle_col);
-  destroy_collider(cs, quad_col);
-  destroy_collider(cs, convex_col);
+  destroy_collider(cs, circle_col_a);
+  destroy_collider(cs, circle_col_b);
+  // destroy_collider(cs, quad_col);
+  // destroy_collider(cs, convex_col);
 
   delete cs;
   return EXIT_SUCCESS;
