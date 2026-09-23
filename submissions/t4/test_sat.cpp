@@ -1,5 +1,6 @@
 #include "sat/sat.h"
 
+#include <ctime>
 #include <mikroplot/window.h>
 #include <numbers>
 #include <time.h>
