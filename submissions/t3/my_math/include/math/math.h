@@ -146,6 +146,29 @@ static void print_array(const Array &array) {
 }
 
 template <unsigned int N, typename T = float, typename Array = std::array<T, N>>
+static Array normalize(const Array &vec) {
+  assert(N > 0);
+
+  T norm = T(0);
+  for (unsigned int i = 0; i < N; ++i) {
+    norm += vec[i] * vec[i];
+  }
+  norm = std::sqrt(norm);
+
+  Array result = {};
+
+  if (norm == T(0)) {
+    return vec;
+  }
+
+  for (unsigned int i = 0; i < N; ++i) {
+    result[i] = vec[i] / norm;
+  }
+
+  return result;
+}
+
+template <unsigned int N, typename T = float, typename Array = std::array<T, N>>
 static Array add(const Array &lhs, const Array &rhs) {
   assert(N > 0);
   Array result = {};
@@ -254,6 +277,7 @@ vec2 sub(const vec2 &lhs, const vec2 &rhs);
 vec2 mul(float lhs, const vec2 &rhs);
 vec2 mul(const vec2 &lhs, float rhs);
 vec2 div(const vec2 &lhs, float rhs);
+vec2 normalize(const vec2 &vec);
 float dot(const vec2 &lhs, const vec2 &rhs);
 float cross(const vec2 &lhs, const vec2 &rhs);
 float length(const vec2 &vec);
@@ -274,6 +298,7 @@ vec3 sub(const vec3 &lhs, const vec3 &rhs);
 vec3 mul(float lhs, const vec3 &rhs);
 vec3 mul(const vec3 &lhs, float rhs);
 vec3 div(const vec3 &lhs, float rhs);
+vec3 normalize(const vec3 &vec);
 float dot(const vec3 &lhs, const vec3 &rhs);
 vec3 cross(const vec3 &lhs, const vec3 &rhs);
 float length(const vec3 &vec);

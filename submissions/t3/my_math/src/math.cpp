@@ -7,6 +7,7 @@ vec2 sub(const vec2 &lhs, const vec2 &rhs) { return sub<2>(lhs, rhs); }
 vec2 mul(float lhs, const vec2 &rhs) { return mul<2>(rhs, lhs); }
 vec2 mul(const vec2 &lhs, float rhs) { return mul<2>(lhs, rhs); }
 vec2 div(const vec2 &lhs, float rhs) { return div<2>(lhs, rhs); }
+vec2 normalize(const vec2 &vec) { return normalize<2>(vec); }
 float dot(const vec2 &lhs, const vec2 &rhs) { return dot<2>(lhs, rhs); }
 float cross(const vec2 &lhs, const vec2 &rhs) { return cross_2d(lhs, rhs); }
 float length(const vec2 &vec) { return length<2>(vec); }
@@ -16,6 +17,7 @@ vec3 sub(const vec3 &lhs, const vec3 &rhs) { return sub<3>(lhs, rhs); }
 vec3 mul(float lhs, const vec3 &rhs) { return mul<3>(rhs, lhs); }
 vec3 mul(const vec3 &lhs, float rhs) { return mul<3>(lhs, rhs); }
 vec3 div(const vec3 &lhs, float rhs) { return div<3>(lhs, rhs); }
+vec3 normalize(const vec3 &vec) { return normalize<3>(vec); }
 float dot(const vec3 &lhs, const vec3 &rhs) { return dot<3>(lhs, rhs); }
 vec3 cross(const vec3 &lhs, const vec3 &rhs) { return cross_3d(lhs, rhs); }
 float length(const vec3 &vec) { return length<3>(vec); }
