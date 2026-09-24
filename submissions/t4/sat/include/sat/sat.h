@@ -95,11 +95,11 @@ struct Collider {
 
 struct CollisionSystem2D {
   static constexpr uint32_t INVALID_INDEX = 0xFFFFFFFFu;
-  static constexpr uint32_t MAX_COLLIDERS = 1024;
-  static constexpr uint32_t MAX_VERTICES_PER_CONVEX = 1024;
+  static constexpr uint32_t MAX_COLLIDERS = 64;
+  static constexpr uint32_t MAX_VERTICES_PER_CONVEX = 64;
 
   // For narrow phase SAT
-  static constexpr uint32_t MAX_TEMP_UNIQUE_EDGES = MAX_VERTICES_PER_CONVEX / 2;
+  static constexpr uint32_t MAX_TEMP_UNIQUE_EDGES = MAX_VERTICES_PER_CONVEX * 2;
 
   struct Edge {
     math::vec2 a;
@@ -110,13 +110,9 @@ struct CollisionSystem2D {
     float radius;
   };
 
-  struct QuadCollider {
-    math::vec2 half_extents;
-  };
-
   struct ConvexShapeCollider {
     std::array<math::vec2, CollisionSystem2D::MAX_VERTICES_PER_CONVEX>
-        vertices; // local space, CCW, must be convex, with N >= 3
+        local_vertices; // local space, CCW, must be convex, with N >= 3
     uint32_t num_vertices = 0;
   };
 
@@ -129,7 +125,14 @@ struct CollisionSystem2D {
     uint32_t a, b;
   };
 
-  struct BBoxAxisEndPoint {
+  struct NarrowCollision {
+    uint32_t a;
+    uint32_t b;
+    math::vec2 edge_normal;
+    math::vec2 edge_center;
+  };
+
+  struct SweepAndSortBBoxAxisEndPoint {
     uint32_t collider_idx;
     float point;
     bool is_starting_point; // object is removed from active list when this is
@@ -139,21 +142,19 @@ struct CollisionSystem2D {
   enum Type {
     None,
     Circle,
-    Quad,
     Convex,
   };
 
-  // Dense contiguous storage. Valid range: [0, num_colliders).
+  // Dense contiguous storage
   std::array<math::vec2, MAX_COLLIDERS> positions = {};
   std::array<float, MAX_COLLIDERS> rotations = {}; // radians
   std::array<float, MAX_COLLIDERS> scales = {};    // radians
   std::array<CircleCollider, MAX_COLLIDERS> circles = {};
-  std::array<QuadCollider, MAX_COLLIDERS> quads = {};
   std::array<ConvexShapeCollider, MAX_COLLIDERS> convex_shapes = {};
   std::array<Type, MAX_COLLIDERS> types = {};
   uint32_t num_colliders = 0;
 
-  // Stable/sparse side.
+  // Stable/sparse side
   struct Slot {
     uint32_t dense_idx = INVALID_INDEX;
     uint32_t generation = 0;
@@ -200,11 +201,13 @@ struct CollisionSystem2D {
       std::array<BoundingBox, MAX_COLLIDERS> bboxes = {}; // world space
 
       // Sort and Sweep
-      std::array<BBoxAxisEndPoint, 2 * MAX_COLLIDERS> bbox_end_points = {};
+      std::array<SweepAndSortBBoxAxisEndPoint, 2 * MAX_COLLIDERS>
+          bbox_end_points = {};
       uint32_t num_end_points;
 
-      // starting end points
-      std::array<BBoxAxisEndPoint *, MAX_COLLIDERS> active_list = {};
+      // Starting end points
+      std::array<SweepAndSortBBoxAxisEndPoint *, MAX_COLLIDERS> active_list =
+          {};
       uint32_t num_active;
 
       std::array<ColliderPair, MAX_COLLIDERS * MAX_COLLIDERS> sweep_collisions =
@@ -218,27 +221,23 @@ struct CollisionSystem2D {
     } broad_phase;
 
     struct NarrowPhase {
-      std::array<ColliderPair, MAX_COLLIDERS * MAX_COLLIDERS>
-          narrow_collisions = {};
-      uint32_t num_narrow_collisions;
-
       std::array<Edge, MAX_TEMP_UNIQUE_EDGES> temp_unique_edges = {};
 
+      std::array<NarrowCollision, MAX_COLLIDERS * MAX_COLLIDERS>
+          narrow_collisions = {};
+      uint32_t num_narrow_collisions;
     } narrow_phase;
 
   } frame;
 };
 
-std::vector<math::vec2> get_triangle_verts(float radius = 1.0f);
+std::vector<math::vec2> get_regular_polygon_verts(float radius = 1.0f,
+                                                  uint32_t points = 5);
 
 Collider create_collider_circle_2d(CollisionSystem2D *system,
                                    float radius = 1.0f,
                                    math::vec2 pos = {0.0f, 0.0f},
                                    float angle_rad = 0.0f, float scale = 1.0f);
-Collider create_collider_quad_2d(CollisionSystem2D *system,
-                                 math::vec2 half_extents = {1.0f, 1.0f},
-                                 math::vec2 pos = {0.0f, 0.0f},
-                                 float angle_rad = 0.0f, float scale = 1.0f);
 Collider create_collider_convex_2d(CollisionSystem2D *system,
                                    const std::vector<math::vec2> &vertices,
                                    math::vec2 pos = {0.0f, 0.0f},
