@@ -16,7 +16,7 @@ Laita täppä päälle, kun olet tehnyt tehtävän valmiiksi.
 - [x] Tehtävä 1: Funktioiden kuvaajien piirtäminen
 - [x] Tehtävä 2: Numeerinen integrointi Newtonin menetelmällä
 - [x] Tehtävä 3: Vektorien ja matriisien toiminnallisuuden ohjelmointi
-- [ ] Tehtävä 4: Separated axis theorem
+- [x] Tehtävä 4: Separated axis theorem
 
 [Fysiikan tehtävät](https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/kurssimateriaali/-/blob/main/assignments/fysiikan_ohjelmoinnin_tehtavat.md):
 
