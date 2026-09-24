@@ -59,12 +59,12 @@ static void mikroplot_draw_colliders(mikroplot::Window *w,
 
     switch (cs->types[i]) {
     case CollisionSystem2D::Type::Circle: {
-      const CircleCollider2D &circle = cs->circles[i];
+      const SAT::CollisionSystem2D::CircleCollider &circle = cs->circles[i];
       w->drawCircle({pos[0], pos[1]}, circle.radius * scale, 21, 2, 36);
       break;
     }
     case CollisionSystem2D::Type::Quad: {
-      const QuadCollider2D &quad = cs->quads[i];
+      const SAT::CollisionSystem2D::QuadCollider &quad = cs->quads[i];
       const float hx = quad.half_extents[0];
       const float hy = quad.half_extents[1];
 
@@ -79,14 +79,18 @@ static void mikroplot_draw_colliders(mikroplot::Window *w,
       break;
     }
     case CollisionSystem2D::Type::Convex: {
-      const ConvexShapeCollider2D &shape = cs->shapes[i];
+      const SAT::CollisionSystem2D::ConvexShapeCollider &shape =
+          cs->convex_shapes[i];
 
       std::vector<mikroplot::vec2> lines;
-      lines.reserve(shape.vertices.size() + 1);
-      for (const math::vec2 &v : shape.vertices) {
+      lines.reserve(shape.num_vertices + 1);
+
+      for (uint32_t vi = 0; vi < shape.num_vertices; ++vi) {
+        const math::vec2 &v = shape.vertices[vi];
         lines.emplace_back(
             to_mplot_vec2(local_to_world(pos, angle_rad, scale, v)));
       }
+
       if (!lines.empty())
         lines.push_back(lines.front()); // close the loop
 
@@ -98,10 +102,27 @@ static void mikroplot_draw_colliders(mikroplot::Window *w,
     }
   }
 }
+
 static void mikroplot_draw_bphase_collisions(mikroplot::Window *w,
                                              SAT::CollisionSystem2D *cs) {
   for (uint32_t i = 0; i < cs->frame.broad_phase.num_broad_collisions; ++i) {
-    ColliderPair *pair = &cs->frame.broad_phase.broad_collisions[i];
+    SAT::CollisionSystem2D::ColliderPair *pair =
+        &cs->frame.broad_phase.broad_collisions[i];
+
+    math::vec2 a = cs->positions[pair->a];
+    math::vec2 b = cs->positions[pair->b];
+
+    std::vector<mikroplot::vec2> lines = {{a[0], a[1]}, {b[0], b[1]}};
+
+    w->drawLines(lines, 8, 2, true);
+  }
+}
+
+static void mikroplot_draw_nphase_collisions(mikroplot::Window *w,
+                                             SAT::CollisionSystem2D *cs) {
+  for (uint32_t i = 0; i < cs->frame.narrow_phase.num_narrow_collisions; ++i) {
+    SAT::CollisionSystem2D::ColliderPair *pair =
+        &cs->frame.narrow_phase.narrow_collisions[i];
 
     math::vec2 a = cs->positions[pair->a];
     math::vec2 b = cs->positions[pair->b];
@@ -115,7 +136,7 @@ static void mikroplot_draw_bphase_collisions(mikroplot::Window *w,
 static void mikroplot_draw_bboxes(mikroplot::Window *w,
                                   SAT::CollisionSystem2D *cs) {
 
-  auto draw_bbox = [&](uint32_t idx, BoundingBox2D bbox) {
+  auto draw_bbox = [&](uint32_t idx, SAT::CollisionSystem2D::BoundingBox bbox) {
     std::vector<mikroplot::vec2> lines = {
         {bbox.a[0], bbox.a[1]}, {bbox.b[0], bbox.a[1]}, {bbox.b[0], bbox.b[1]},
         {bbox.a[0], bbox.b[1]}, {bbox.a[0], bbox.a[1]},
@@ -137,11 +158,16 @@ int main() {
 
   CollisionSystem2D *cs = new CollisionSystem2D();
 
-  Collider circle_col_a = create_collider_circle_2d(cs, 1.0f, {-10.0f, -0.5f});
-  Collider circle_col_b = create_collider_circle_2d(cs, 1.0f, {10.0f, 0.5f});
-  // Collider quad_col = create_collider_quad_2d(cs, {2.0f, 2.0f}, {-2.0f,
-  // -2.0f}); Collider convex_col = create_collider_convex_2d(cs,
-  // get_triangle_verts(2.0f));
+  // Collider circle_col_a = create_collider_circle_2d(cs, 1.0f, {-10.0f,
+  // -0.5f}); Collider circle_col_b = create_collider_circle_2d(cs, 1.0f,
+  // {10.0f, 0.5f}); Collider quad_col_a =
+  //     create_collider_quad_2d(cs, {2.0f, 2.0f}, {-2.0f, -2.0f});
+  // Collider quad_col_b = create_collider_quad_2d(cs, {1.0f, 1.0f},
+  // {2.0f, 2.0f});
+  Collider convex_col_a =
+      create_collider_convex_2d(cs, get_triangle_verts(1.0f));
+  Collider convex_col_b =
+      create_collider_convex_2d(cs, get_triangle_verts(2.0f));
 
   float dt = 0.0f;
   double t0 = time_now();
@@ -152,18 +178,24 @@ int main() {
     t0 = t1;
     t += dt;
 
-    set_position(cs, circle_col_a,
-                 math::vec2{std::sin(t * 0.5f) * 3.0f, -0.8f});
-    set_position(cs, circle_col_b,
-                 math::vec2{-std::sin(t * 0.5f) * 3.0f, 0.8f});
-    set_scale(cs, circle_col_a, 1.0f + 0.5f * std::sin(t));
-    // rotate(cs, quad_col, PI / 4.0f * dt);
-    // const float omega = 2.0f; // rad/s
-    // math::vec2 pos =
-    //     math::vec2{std::cos(t * omega), std::sin(t * omega)} * 5.0f;
-    // set_position(cs, convex_col, pos);
-    // rotate(cs, convex_col, PI * dt);
+    // set_position(cs, circle_col_a, math::vec2{std::sin(t) * 3.0f, -0.8f});
+    // set_position(cs, circle_col_b,
+    //              math::vec2{-std::sin(t * 0.5f) * 3.0f, 0.8f});
+    // set_scale(cs, circle_col_a, 1.0f + 0.5f * std::sin(t));
+    // set_position(cs, quad_col_a, math::vec2{0.0f, std::sin(t) * 4.0f});
+    // set_position(cs, quad_col_b, math::vec2{0.0f, -std::sin(t) * 4.0f});
+    // rotate(cs, quad_col_a, PI / 4.0f * dt);
     // set_scale(cs, quad_col, 1.5f + 0.5f * std::sin(t));
+
+    // const float omega = 2.0f; // rad/s
+    math::vec2 pos_a = math::vec2{std::cos(t * 3.0f), 0} * 1.0f;
+    set_position(cs, convex_col_a, pos_a);
+    rotate(cs, convex_col_a, PI * dt);
+
+    math::vec2 pos_b =
+        math::vec2{std::cos(t * 1.0f), std::sin(t * 1.0f)} * 2.0f;
+    set_position(cs, convex_col_b, pos_b);
+    rotate(cs, convex_col_b, -PI * 0.5f * dt);
 
     detect_collisions(cs);
 
@@ -185,14 +217,17 @@ int main() {
     mikroplot_draw_colliders(&w, cs);
     // mikroplot_draw_bboxes(&w, cs);
     // mikroplot_draw_bphase_collisions(&w, cs);
+    mikroplot_draw_nphase_collisions(&w, cs);
 
     w.update();
   }
 
-  destroy_collider(cs, circle_col_a);
-  destroy_collider(cs, circle_col_b);
-  // destroy_collider(cs, quad_col);
-  // destroy_collider(cs, convex_col);
+  // destroy_collider(cs, circle_col_a);
+  // destroy_collider(cs, circle_col_b);
+  // destroy_collider(cs, quad_col_a);
+  // destroy_collider(cs, quad_col_b);
+  destroy_collider(cs, convex_col_a);
+  destroy_collider(cs, convex_col_b);
 
   delete cs;
   return EXIT_SUCCESS;

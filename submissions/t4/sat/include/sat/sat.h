@@ -86,15 +86,6 @@ namespace SAT {
 // - For 2D you should only sweep on one axis and detect the AABB collision by
 // directly checking the generated pairs, without a second sweep!
 
-enum class NarrowCollisionPairType {
-  CircleCircle,
-  CircleQuad,
-  CircleShape,
-  QuadQuad,
-  QuadShape,
-  ShapeShape
-};
-
 struct Collider {
   uint32_t index = 0xFFFFFFFFu;
   uint32_t generation = 0;
@@ -102,39 +93,48 @@ struct Collider {
   bool valid() const { return index != 0xFFFFFFFFu; }
 };
 
-struct CircleCollider2D {
-  float radius;
-};
-
-struct QuadCollider2D {
-  math::vec2 half_extents;
-};
-
-struct ConvexShapeCollider2D {
-  std::vector<math::vec2>
-      vertices; // local space, CCW, must be convex, with N >= 3
-};
-
-struct BoundingBox2D {
-  math::vec2 a;
-  math::vec2 b;
-};
-
-struct ColliderPair {
-  uint32_t a, b;
-};
-
-struct BBoxAxisEndPoint {
-  uint32_t collider_idx;
-  float point;
-  bool is_starting_point; // object is removed from active list when this is
-                          // false
-};
-
 struct CollisionSystem2D {
-  static constexpr uint32_t MAX_COLLIDERS = 1024;
-  static constexpr uint32_t NUM_AXIS = 2;
   static constexpr uint32_t INVALID_INDEX = 0xFFFFFFFFu;
+  static constexpr uint32_t MAX_COLLIDERS = 1024;
+  static constexpr uint32_t MAX_VERTICES_PER_CONVEX = 1024;
+
+  // For narrow phase SAT
+  static constexpr uint32_t MAX_TEMP_UNIQUE_EDGES = MAX_VERTICES_PER_CONVEX / 2;
+
+  struct Edge {
+    math::vec2 a;
+    math::vec2 b;
+  };
+
+  struct CircleCollider {
+    float radius;
+  };
+
+  struct QuadCollider {
+    math::vec2 half_extents;
+  };
+
+  struct ConvexShapeCollider {
+    std::array<math::vec2, CollisionSystem2D::MAX_VERTICES_PER_CONVEX>
+        vertices; // local space, CCW, must be convex, with N >= 3
+    uint32_t num_vertices = 0;
+  };
+
+  struct BoundingBox {
+    math::vec2 a;
+    math::vec2 b;
+  };
+
+  struct ColliderPair {
+    uint32_t a, b;
+  };
+
+  struct BBoxAxisEndPoint {
+    uint32_t collider_idx;
+    float point;
+    bool is_starting_point; // object is removed from active list when this is
+                            // false
+  };
 
   enum Type {
     None,
@@ -147,9 +147,9 @@ struct CollisionSystem2D {
   std::array<math::vec2, MAX_COLLIDERS> positions = {};
   std::array<float, MAX_COLLIDERS> rotations = {}; // radians
   std::array<float, MAX_COLLIDERS> scales = {};    // radians
-  std::array<CircleCollider2D, MAX_COLLIDERS> circles = {};
-  std::array<QuadCollider2D, MAX_COLLIDERS> quads = {};
-  std::array<ConvexShapeCollider2D, MAX_COLLIDERS> shapes = {};
+  std::array<CircleCollider, MAX_COLLIDERS> circles = {};
+  std::array<QuadCollider, MAX_COLLIDERS> quads = {};
+  std::array<ConvexShapeCollider, MAX_COLLIDERS> convex_shapes = {};
   std::array<Type, MAX_COLLIDERS> types = {};
   uint32_t num_colliders = 0;
 
@@ -195,8 +195,9 @@ struct CollisionSystem2D {
   uint32_t dense_index(Collider h) const { return slots[h.index].dense_idx; }
 
   struct Frame {
+
     struct BroadPhase {
-      std::array<BoundingBox2D, MAX_COLLIDERS> bboxes = {}; // world space
+      std::array<BoundingBox, MAX_COLLIDERS> bboxes = {}; // world space
 
       // Sort and Sweep
       std::array<BBoxAxisEndPoint, 2 * MAX_COLLIDERS> bbox_end_points = {};
@@ -217,6 +218,12 @@ struct CollisionSystem2D {
     } broad_phase;
 
     struct NarrowPhase {
+      std::array<ColliderPair, MAX_COLLIDERS * MAX_COLLIDERS>
+          narrow_collisions = {};
+      uint32_t num_narrow_collisions;
+
+      std::array<Edge, MAX_TEMP_UNIQUE_EDGES> temp_unique_edges = {};
+
     } narrow_phase;
 
   } frame;
