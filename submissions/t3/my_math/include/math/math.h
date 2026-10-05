@@ -1,11 +1,25 @@
 #pragma once
+
 #include <array>
 #include <cassert>
 #include <cfloat>
 #include <cmath>
+#include <random>
 #include <string>
 
 namespace math {
+
+inline constexpr float PI = 3.14159265358979323846f;
+inline constexpr float TAU = 2.0f * PI;
+inline constexpr float HALF_PI = 0.5f * PI;
+inline constexpr float QUARTER_PI = 0.25f * PI;
+inline constexpr float INV_PI = 1.0f / PI;
+inline constexpr float INV_TAU = 1.0f / TAU;
+
+inline constexpr float DEG2RAD = PI / 180.0f;
+inline constexpr float RAD2DEG = 180.0f / PI;
+
+inline constexpr float EPSILON = 1e-6f;
 
 struct vec2 {
   std::array<float, 2> data;
@@ -270,6 +284,23 @@ static Array cross_3d(const Array &lhs, const Array &rhs) {
 template <unsigned int N, typename T = float, typename Array = std::array<T, N>>
 static T length(const Array &array) {
   return std::sqrt(dot<N>(array, array));
+}
+
+std::mt19937 *rng();
+
+template <typename T> T random_range(T lo, T hi) {
+  if constexpr (std::is_floating_point_v<T>) {
+    return std::uniform_real_distribution<T>(lo, hi)(*rng());
+  } else {
+    static_assert(std::is_integral_v<T>,
+                  "random_range requires an integer or floating-point type");
+    return std::uniform_int_distribution<T>(lo, hi)(*rng());
+  }
+}
+
+template <typename t = float>
+bool random_chance(t p, std::mt19937 *_rng = rng()) {
+  return std::uniform_real_distribution<t>(0.0f, 1.0f)(_rng) < p;
 }
 
 vec2 add(const vec2 &lhs, const vec2 &rhs);

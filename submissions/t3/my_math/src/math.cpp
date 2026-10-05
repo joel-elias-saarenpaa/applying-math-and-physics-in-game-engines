@@ -2,6 +2,11 @@
 
 namespace math {
 
+std::mt19937 *rng() {
+  static std::mt19937 gen(std::random_device{}());
+  return &gen;
+}
+
 vec2 add(const vec2 &lhs, const vec2 &rhs) { return add<2>(lhs, rhs); }
 vec2 sub(const vec2 &lhs, const vec2 &rhs) { return sub<2>(lhs, rhs); }
 vec2 mul(float lhs, const vec2 &rhs) { return mul<2>(rhs, lhs); }
@@ -335,12 +340,7 @@ mat4 &operator*=(mat4 &lhs, const mat4 &rhs) {
   return lhs;
 }
 
-float degrees(float radians) {
-  return radians * (180.0f / 3.14159265358979323846f);
-}
-
-float radians(float degrees) {
-  return degrees * (3.14159265358979323846f / 180.0f);
-}
+float degrees(float radians) { return radians * RAD2DEG; }
+float radians(float degrees) { return degrees * DEG2RAD; }
 
 } // namespace math
