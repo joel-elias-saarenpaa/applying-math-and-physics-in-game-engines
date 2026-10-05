@@ -1,6 +1,6 @@
 # Matematiikan ja fysiikan soveltaminen pelimoottoreissa
 
-Linkki kurssimateriaali-repoon: https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/kurssimateriaali
+Linkki kurssimateriaali-repoon: <https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/kurssimateriaali>
 
 Tämä repo on kurssin **työtila ja palautuskanava** (C++/GLM + tehtävät). Virallinen kurssiarvosana kirjataan opintorekisteriin ([Tutkintosääntö, §27]).
 
@@ -20,7 +20,7 @@ Laita täppä päälle, kun olet tehnyt tehtävän valmiiksi.
 
 [Fysiikan tehtävät](https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/kurssimateriaali/-/blob/main/assignments/fysiikan_ohjelmoinnin_tehtavat.md):
 
-- [ ] Tehtävä 5: Partikkelit
+- [x] Tehtävä 5: Partikkelit
 - [ ] Tehtävä 6: Jousivoima
 - [ ] Tehtävä 7: Massallinen törmäys
 - [ ] Tehtävä 8: Yksinkertainen autopelin fysiikka
