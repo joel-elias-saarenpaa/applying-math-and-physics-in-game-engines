@@ -10,6 +10,7 @@ target_link_libraries(imgui PRIVATE glfw)
 # Specify include directories
 target_include_directories(imgui PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/>
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/backends>
   $<INSTALL_INTERFACE:include/>
 )
 
