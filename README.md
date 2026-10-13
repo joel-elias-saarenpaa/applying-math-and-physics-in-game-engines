@@ -21,7 +21,7 @@ Laita täppä päälle, kun olet tehnyt tehtävän valmiiksi.
 [Fysiikan tehtävät](https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/kurssimateriaali/-/blob/main/assignments/fysiikan_ohjelmoinnin_tehtavat.md):
 
 - [x] Tehtävä 5: Partikkelit
-- [ ] Tehtävä 6: Jousivoima
+- [x] Tehtävä 6: Jousivoima
 - [ ] Tehtävä 7: Massallinen törmäys
 - [ ] Tehtävä 8: Yksinkertainen autopelin fysiikka
 - [ ] Harjoitustyö
