@@ -22,7 +22,7 @@ Laita täppä päälle, kun olet tehnyt tehtävän valmiiksi.
 
 - [x] Tehtävä 5: Partikkelit
 - [x] Tehtävä 6: Jousivoima
-- [ ] Tehtävä 7: Massallinen törmäys
+- [x] Tehtävä 7: Massallinen törmäys
 - [ ] Tehtävä 8: Yksinkertainen autopelin fysiikka
 - [ ] Harjoitustyö
 
