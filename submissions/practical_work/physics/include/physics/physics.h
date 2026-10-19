@@ -2,224 +2,325 @@
 
 #include "math/math.h"
 
-#include <cstdint>
 #include <array>
 #include <cassert>
+#include <cstdint>
 #include <type_traits>
 
 struct Handle {
-	static constexpr uint32_t INVALID_INDEX = 0xFFFFFFFFu;
+  static constexpr uint32_t INVALID_INDEX = 0xFFFFFFFFu;
 
-	uint32_t index = 0xFFFFFFFFu;
-	uint32_t generation = 0;
+  uint32_t index = 0xFFFFFFFFu;
+  uint32_t generation = 0;
 
-	bool valid() const {
-		return index != Handle::INVALID_INDEX;
-	}
+  bool valid() const { return index != Handle::INVALID_INDEX; }
 
-	bool operator==(const Handle& other) const {
-		return index == other.index && generation == other.generation;
-	}
+  bool operator==(const Handle &other) const {
+    return index == other.index && generation == other.generation;
+  }
 };
 
-static constexpr Handle INVALID_HANDLE = { Handle::INVALID_INDEX, 0 };
+static constexpr Handle INVALID_HANDLE = {Handle::INVALID_INDEX, 0};
 
-template<typename T, uint32_t MAX>
-struct Pool {
-	struct Slot {
-		uint32_t dense_idx = Handle::INVALID_INDEX;
-		uint32_t generation = 0;
-		uint32_t next_free = Handle::INVALID_INDEX;
-	};
+template <typename T, uint32_t MAX> struct Pool {
+  struct Slot {
+    uint32_t dense_idx = Handle::INVALID_INDEX;
+    uint32_t generation = 0;
+    uint32_t next_free = Handle::INVALID_INDEX;
+  };
 
-	Pool() {
-		for (uint32_t i = 0; i < MAX; ++i) {
-			slots[i].next_free = (i + 1 < MAX) ? i + 1 : Handle::INVALID_INDEX;
-		}
-		free_head = MAX ? 0 : Handle::INVALID_INDEX;
-		num_alive = 0;
-	}
+  Pool() {
+    for (uint32_t i = 0; i < MAX; ++i) {
+      slots[i].next_free = (i + 1 < MAX) ? i + 1 : Handle::INVALID_INDEX;
+    }
+    free_head = MAX ? 0 : Handle::INVALID_INDEX;
+    num_alive = 0;
+  }
 
-	std::array<Slot, MAX> slots = {};
-	std::array<uint32_t, MAX> dense_to_slot = {};
-	uint32_t free_head = Handle::INVALID_INDEX;
+  std::array<Slot, MAX> slots = {};
+  std::array<uint32_t, MAX> dense_to_slot = {};
+  uint32_t free_head = Handle::INVALID_INDEX;
 
-	std::array<T, MAX> data = {};
-	uint32_t num_alive = 0;
+  std::array<T, MAX> data = {};
+  uint32_t num_alive = 0;
 
-	bool alive(Handle h) const {
-		return h.valid() &&
-			h.index < MAX &&
-			slots[h.index].generation == h.generation &&
-			slots[h.index].dense_idx != Handle::INVALID_INDEX;
-	}
+  bool alive(Handle h) const {
+    return h.valid() && h.index < MAX &&
+           slots[h.index].generation == h.generation &&
+           slots[h.index].dense_idx != Handle::INVALID_INDEX;
+  }
 
-	uint32_t allocate_slot() {
-		assert(free_head != Handle::INVALID_INDEX);
-		uint32_t s = free_head;
-		free_head = slots[s].next_free;
-		return s;
-	}
+  uint32_t allocate_slot() {
+    assert(free_head != Handle::INVALID_INDEX);
+    uint32_t s = free_head;
+    free_head = slots[s].next_free;
+    return s;
+  }
 
-	void free_slot(uint32_t s) {
-		assert(s != Handle::INVALID_INDEX);
-		slots[s].next_free = free_head;
-		free_head = s;
-	}
+  void free_slot(uint32_t s) {
+    assert(s != Handle::INVALID_INDEX);
+    slots[s].next_free = free_head;
+    free_head = s;
+  }
 
-	Handle create_handle() {
-		assert(num_alive < MAX);
-		uint32_t slot = allocate_slot();
-		assert(slot != Handle::INVALID_INDEX);
+  Handle create_handle() {
+    assert(num_alive < MAX);
+    uint32_t slot = allocate_slot();
+    assert(slot != Handle::INVALID_INDEX);
 
-		uint32_t dense_idx = num_alive++;
-		slots[slot].dense_idx = dense_idx;
-		dense_to_slot[dense_idx] = slot;
+    uint32_t dense_idx = num_alive++;
+    slots[slot].dense_idx = dense_idx;
+    dense_to_slot[dense_idx] = slot;
 
-		return Handle{ slot, slots[slot].generation };
-	}
+    return Handle{slot, slots[slot].generation};
+  }
 
-	void destroy_handle(Handle h) {
-		assert(alive(h));
+  void destroy_handle(Handle h) {
+    assert(alive(h));
 
-		uint32_t s = h.index;
-		uint32_t dense_idx = slots[s].dense_idx;
-		uint32_t last_dense_idx = num_alive - 1;
+    uint32_t s = h.index;
+    uint32_t dense_idx = slots[s].dense_idx;
+    uint32_t last_dense_idx = num_alive - 1;
 
-		if (dense_idx != last_dense_idx) {
-			// Swap with the last element to keep the dense array packed
-			data[dense_idx] = std::move(data[last_dense_idx]);
-			uint32_t last_slot = dense_to_slot[last_dense_idx];
-			dense_to_slot[dense_idx] = last_slot;
-			slots[last_slot].dense_idx = dense_idx;
-		}
+    if (dense_idx != last_dense_idx) {
+      // Swap with the last element to keep the dense array packed
+      data[dense_idx] = std::move(data[last_dense_idx]);
+      uint32_t last_slot = dense_to_slot[last_dense_idx];
+      dense_to_slot[dense_idx] = last_slot;
+      slots[last_slot].dense_idx = dense_idx;
+    }
 
-		slots[s].dense_idx = Handle::INVALID_INDEX;
-		slots[s].generation++;
-		free_slot(s);
+    slots[s].dense_idx = Handle::INVALID_INDEX;
+    slots[s].generation++;
+    free_slot(s);
 
-		num_alive--;
-	}
+    num_alive--;
+  }
 
-	T* get_data(Handle h) {
-		assert(alive(h));
-		uint32_t dense_idx = slots[h.index].dense_idx;
-		return &data[dense_idx];
-	}
+  T *get_data(Handle h) {
+    assert(alive(h));
+    uint32_t dense_idx = slots[h.index].dense_idx;
+    return &data[dense_idx];
+  }
 
-	const T* get_data(Handle h) const {
-		assert(alive(h));
-		uint32_t dense_idx = slots[h.index].dense_idx;
-		return &data[dense_idx];
-	}
+  const T *get_data(Handle h) const {
+    assert(alive(h));
+    uint32_t dense_idx = slots[h.index].dense_idx;
+    return &data[dense_idx];
+  }
 
-	// Supports both "f(item)" and "f(handle, item)" signatures
-	template<typename F>
-	void for_each(F&& f) {
-		for (uint32_t i = 0; i < num_alive; ++i) {
-			uint32_t slot = dense_to_slot[i];
-			Handle h{ slot, slots[slot].generation };
+  // Supports both "f(item)" and "f(handle, item)" signatures
+  template <typename F> void for_each(F &&f) {
+    for (uint32_t i = 0; i < num_alive; ++i) {
+      uint32_t slot = dense_to_slot[i];
+      Handle h{slot, slots[slot].generation};
 
-			// f(handle, item)
-			if constexpr (std::is_invocable_v<F, Handle, T&>) {
-				f(h, data[i]);
-			}
-			// f(item)
-			else {
-				f(data[i]);
-			}
-		}
-	}
+      // f(handle, item)
+      if constexpr (std::is_invocable_v<F, Handle, T &>) {
+        f(h, data[i]);
+      }
+      // f(item)
+      else {
+        f(data[i]);
+      }
+    }
+  }
 
-	// Supports both "bool f(item)" and "bool f(handle, item)" signatures
-	template<typename F>
-	Handle get_where(F&& f) {
-		for (uint32_t i = 0; i < num_alive; ++i) {
-			uint32_t slot = dense_to_slot[i];
-			Handle h{ slot, slots[slot].generation };
+  // Supports both "bool f(item)" and "bool f(handle, item)" signatures
+  template <typename F> Handle get_where(F &&f) {
+    for (uint32_t i = 0; i < num_alive; ++i) {
+      uint32_t slot = dense_to_slot[i];
+      Handle h{slot, slots[slot].generation};
 
-			// bool f(handle, item)
-			if constexpr (std::is_invocable_v<F, Handle, T&>) {
-				if (f(h, data[i])) return h;
-			}
-			// bool f(item)
-			else {
-				if (f(data[i])) return h;
-			}
-		}
-		return INVALID_HANDLE;
-	}
+      // bool f(handle, item)
+      if constexpr (std::is_invocable_v<F, Handle, T &>) {
+        if (f(h, data[i]))
+          return h;
+      }
+      // bool f(item)
+      else {
+        if (f(data[i]))
+          return h;
+      }
+    }
+    return INVALID_HANDLE;
+  }
 };
 
 struct Physics2D {
-	static constexpr uint32_t MAX_VERTS_PER_CONVEX = 32;
-	static constexpr uint32_t MAX_BODIES = 64;
-	static constexpr uint32_t MAX_COLLIDERS = MAX_BODIES;
+  static constexpr uint32_t MAX_BODIES = 64;
+  static constexpr uint32_t MAX_MATERIALS = 128;
+  static constexpr uint32_t MAX_COLLIDERS = MAX_BODIES;
+  static constexpr uint32_t MAX_VERTS_PER_CONVEX = 32;
 
-	struct Transform {
-		math::vec2 pos;
-		float angle_rad;
-	};
+  // For narrow phase SAT
+  static constexpr uint32_t MAX_TEMP_UNIQUE_EDGES = MAX_VERTS_PER_CONVEX * 2;
 
-	struct BBox {
-		math::vec2 a;
-		math::vec2 b;
-	};
+  static constexpr float FIXED_DT = 1.0f / 120.0f;
+  float accumulator = 0.0f;
 
-	struct CircleCollider {
-		float radius;
+  struct Transform {
+    math::vec2 position = {0, 0};
+    float angle_rad = 0.0f;
+  };
 
-		bool operator==(const CircleCollider& other) {
-			return math::equal(radius, other.radius);
-		}
-	};
+  struct BBox {
+    math::vec2 a;
+    math::vec2 b;
+  };
 
-	struct ConvexCollider {
-		std::array<math::vec2, MAX_VERTS_PER_CONVEX> local_verts;
-		uint32_t num_local_verts = 0;
+  struct Edge {
+    math::vec2 a;
+    math::vec2 b;
+  };
 
-		bool operator==(const ConvexCollider& other) {
-			if (num_local_verts != other.num_local_verts) 
-				return false;
+  struct Collision {
+    Handle body_a = INVALID_HANDLE;
+    Handle body_b = INVALID_HANDLE;
+    math::vec2 point = {0, 0};
+    math::vec2 normal = {0, 1};
+    float depth = 0.0f;
+  };
 
-			for (uint32_t i = 0; i < num_local_verts; i++) {
-				if (!math::equal(local_verts[i], other.local_verts[i])) {
-					return false; // found an unequal vertex
-				}
-			}
+  struct CircleCollider {
+    float radius;
 
-			return true; // all verts are same
-		}
-	};
+    bool operator==(const CircleCollider &other) {
+      return math::equal(radius, other.radius);
+    }
+  };
 
-	enum ColliderType {
-		None,
-		Circle,
-		Convex,
-	};
+  struct ConvexCollider {
+    std::array<math::vec2, MAX_VERTS_PER_CONVEX> local_verts;
+    uint32_t num_local_verts = 0;
 
-	struct PhysicsBody {
-		Transform transform;
-		ColliderType collider_type;
-		Handle collider_payload;
-	};
+    bool operator==(const ConvexCollider &other) {
+      if (num_local_verts != other.num_local_verts)
+        return false;
 
-	Pool<BBox, MAX_COLLIDERS> local_col_bboxes = {};
-	Pool<CircleCollider, MAX_COLLIDERS> circle_cols = {};
-	Pool<ConvexCollider, MAX_COLLIDERS> convex_cols = {};
-	Pool<PhysicsBody, MAX_BODIES> bodies = {};
+      for (uint32_t i = 0; i < num_local_verts; i++) {
+        if (!math::equal(local_verts[i], other.local_verts[i])) {
+          return false; // found an unequal vertex
+        }
+      }
+
+      return true; // all verts are same
+    }
+  };
+
+  enum class BodyType : uint8_t {
+    None,
+    Dynamic,
+    Static,
+  };
+
+  enum class ColliderType : uint8_t {
+    None,
+    Circle,
+    Convex,
+  };
+
+  enum class RestitutionMode : uint8_t {
+    Average,  // (a + b) / 2
+    Minimum,  // min(a, b)
+    Multiply, // a * b
+    Maximum   // max(a, b)
+  };
+
+  struct PhysicsMaterial {
+    float restitution = 0.0f;
+    RestitutionMode restitutionMode = RestitutionMode::Average;
+  };
+
+  struct PhysicsBody {
+    BodyType body_type = BodyType::None;
+    Transform transform = {};
+
+    // Collider
+    ColliderType collider_type = Physics2D::ColliderType::None;
+    Handle collider_handle = INVALID_HANDLE;
+
+    // Visualization
+    math::vec3 hsv_color = {0, 1, 1};
+
+    // Physics
+    math::vec2 velocity = {0, 0};
+    float mass = 1.0f;
+    Handle material_handle = INVALID_HANDLE;
+  };
+
+  Pool<PhysicsMaterial, MAX_MATERIALS> materials = {};
+  Pool<CircleCollider, MAX_COLLIDERS> circle_cols = {};
+  Pool<ConvexCollider, MAX_COLLIDERS> convex_cols = {};
+  Pool<PhysicsBody, MAX_BODIES> bodies = {};
+
+  struct Frame {
+    struct BroadPhase {
+      struct ColliderPair {
+        Handle body_a = INVALID_HANDLE;
+        uint32_t bbox_a_idx = 0;
+        Handle body_b = INVALID_HANDLE;
+        uint32_t bbox_b_idx = 0;
+      };
+
+      struct SweepAndSortBBoxAxisEndPoint {
+        Handle body = INVALID_HANDLE;
+        uint32_t bbox_idx = 0;
+        float point = 0.0f;
+        bool is_starting_point = false;
+      };
+
+      std::array<BBox, MAX_COLLIDERS> wspace_bboxes = {};
+      uint32_t num_wspace_bboxes = 0;
+
+      // Sort and Sweep
+      std::array<SweepAndSortBBoxAxisEndPoint, 2 * MAX_COLLIDERS>
+          bbox_end_points = {};
+      uint32_t num_bbox_end_points = 0;
+
+      // Starting end points
+      std::array<SweepAndSortBBoxAxisEndPoint *, MAX_COLLIDERS> active_list =
+          {};
+      uint32_t num_active = 0;
+
+      std::array<ColliderPair, MAX_COLLIDERS * MAX_COLLIDERS> sweep_collisions =
+          {};
+      uint32_t num_sweep_collisions = 0;
+
+      std::array<ColliderPair, MAX_COLLIDERS * MAX_COLLIDERS> broad_collisions =
+          {};
+      uint32_t num_broad_collisions = 0;
+
+    } bphase;
+
+    struct NarrowPhase {
+      std::array<Edge, MAX_TEMP_UNIQUE_EDGES> temp_unique_edges = {};
+
+      std::array<Collision, MAX_COLLIDERS * MAX_COLLIDERS> narrow_collisions =
+          {};
+      uint32_t num_narrow_collisions = 0;
+    } nphase;
+
+  } frame;
 };
 
-struct PhysicsBodyCreateInfo {
-	Physics2D::Transform transform;
-	Physics2D::ColliderType type;
-	Physics2D::CircleCollider circle;
-	Physics2D::ConvexCollider convex;
-};
-
-void set_regular_polygon_verts(Physics2D::ConvexCollider* c, float radius,
-	uint32_t sides);
+void set_regular_polygon_verts(Physics2D::ConvexCollider *c, float radius,
+                               uint32_t sides);
 math::vec2 transform_point(math::vec2 p, Physics2D::Transform t);
 
-Handle create_body_2d(Physics2D* p, const PhysicsBodyCreateInfo* ci);
-void destroy_body_2d(Physics2D* p, const Handle h);
+Handle create_physics_material(Physics2D *p,
+                               const Physics2D::PhysicsMaterial m);
+void destroy_physics_material(Physics2D *p, Handle h);
+
+struct PhysicsBodyCreateInfo {
+  Physics2D::Transform transform = {};
+  Physics2D::BodyType body_type = Physics2D::BodyType::None;
+  Physics2D::ColliderType collider_type = Physics2D::ColliderType::None;
+  Physics2D::CircleCollider circle = {};
+  Physics2D::ConvexCollider convex = {};
+  Handle material = INVALID_HANDLE;
+};
+Handle create_body_2d(Physics2D *p, const PhysicsBodyCreateInfo *ci);
+void destroy_body_2d(Physics2D *p, const Handle h);
+
+void update_physics(Physics2D *p, float dt, float t);
