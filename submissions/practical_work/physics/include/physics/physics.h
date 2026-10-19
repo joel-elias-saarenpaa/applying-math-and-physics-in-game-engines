@@ -22,7 +22,7 @@ struct Handle {
 
 static constexpr Handle INVALID_HANDLE = {Handle::INVALID_INDEX, 0};
 
-template <typename T, uint32_t MAX> struct Pool {
+template <typename T, uint32_t SIZE> struct Pool {
   struct Slot {
     uint32_t dense_idx = Handle::INVALID_INDEX;
     uint32_t generation = 0;
@@ -30,43 +30,53 @@ template <typename T, uint32_t MAX> struct Pool {
   };
 
   Pool() {
-    for (uint32_t i = 0; i < MAX; ++i) {
-      slots[i].next_free = (i + 1 < MAX) ? i + 1 : Handle::INVALID_INDEX;
+    for (uint32_t i = 0; i < SIZE; ++i) {
+      slots[i].dense_idx = Handle::INVALID_INDEX;
+      slots[i].generation = 0;
+      slots[i].next_free = (i + 1 < SIZE) ? i + 1 : Handle::INVALID_INDEX;
     }
-    free_head = MAX ? 0 : Handle::INVALID_INDEX;
+    free_head = SIZE ? 0 : Handle::INVALID_INDEX;
     num_alive = 0;
   }
 
-  std::array<Slot, MAX> slots = {};
-  std::array<uint32_t, MAX> dense_to_slot = {};
+  std::array<Slot, SIZE> slots = {};
+  std::array<uint32_t, SIZE> dense_to_slot = {};
   uint32_t free_head = Handle::INVALID_INDEX;
 
-  std::array<T, MAX> data = {};
+  std::array<T, SIZE> data = {};
   uint32_t num_alive = 0;
 
+  bool full() const { return free_head == Handle::INVALID_INDEX; }
+
   bool alive(Handle h) const {
-    return h.valid() && h.index < MAX &&
+    return h.valid() && h.index < SIZE &&
            slots[h.index].generation == h.generation &&
            slots[h.index].dense_idx != Handle::INVALID_INDEX;
   }
 
   uint32_t allocate_slot() {
-    assert(free_head != Handle::INVALID_INDEX);
+    if (free_head == Handle::INVALID_INDEX) {
+      return Handle::INVALID_INDEX;
+    }
+    assert(free_head < SIZE);
     uint32_t s = free_head;
     free_head = slots[s].next_free;
+    slots[s].next_free = Handle::INVALID_INDEX;
     return s;
   }
 
   void free_slot(uint32_t s) {
-    assert(s != Handle::INVALID_INDEX);
+    assert(s < SIZE);
     slots[s].next_free = free_head;
     free_head = s;
   }
 
   Handle create_handle() {
-    assert(num_alive < MAX);
+    if (num_alive >= SIZE) {
+      return INVALID_HANDLE;
+    }
+
     uint32_t slot = allocate_slot();
-    assert(slot != Handle::INVALID_INDEX);
 
     uint32_t dense_idx = num_alive++;
     slots[slot].dense_idx = dense_idx;
@@ -90,21 +100,24 @@ template <typename T, uint32_t MAX> struct Pool {
       slots[last_slot].dense_idx = dense_idx;
     }
 
+    // Reset moved/destroyed slot
     slots[s].dense_idx = Handle::INVALID_INDEX;
-    slots[s].generation++;
+    slots[s].generation++; // Invalidate existing handles to this slot
     free_slot(s);
 
     num_alive--;
   }
 
   T *get_data(Handle h) {
-    assert(alive(h));
+    if (!alive(h))
+      return nullptr;
     uint32_t dense_idx = slots[h.index].dense_idx;
     return &data[dense_idx];
   }
 
   const T *get_data(Handle h) const {
-    assert(alive(h));
+    if (!alive(h))
+      return nullptr;
     uint32_t dense_idx = slots[h.index].dense_idx;
     return &data[dense_idx];
   }
@@ -115,12 +128,9 @@ template <typename T, uint32_t MAX> struct Pool {
       uint32_t slot = dense_to_slot[i];
       Handle h{slot, slots[slot].generation};
 
-      // f(handle, item)
       if constexpr (std::is_invocable_v<F, Handle, T &>) {
         f(h, data[i]);
-      }
-      // f(item)
-      else {
+      } else {
         f(data[i]);
       }
     }
@@ -132,13 +142,10 @@ template <typename T, uint32_t MAX> struct Pool {
       uint32_t slot = dense_to_slot[i];
       Handle h{slot, slots[slot].generation};
 
-      // bool f(handle, item)
       if constexpr (std::is_invocable_v<F, Handle, T &>) {
         if (f(h, data[i]))
           return h;
-      }
-      // bool f(item)
-      else {
+      } else {
         if (f(data[i]))
           return h;
       }
@@ -148,15 +155,16 @@ template <typename T, uint32_t MAX> struct Pool {
 };
 
 struct Physics2D {
-  static constexpr uint32_t MAX_BODIES = 64;
+  static constexpr uint32_t MAX_BODIES = 128;
   static constexpr uint32_t MAX_MATERIALS = 128;
-  static constexpr uint32_t MAX_COLLIDERS = MAX_BODIES;
+  static constexpr uint32_t MAX_COLLIDERS = 512;
   static constexpr uint32_t MAX_VERTS_PER_CONVEX = 32;
+  static constexpr uint32_t MAX_FORCES = 32;
 
   // For narrow phase SAT
   static constexpr uint32_t MAX_TEMP_UNIQUE_EDGES = MAX_VERTS_PER_CONVEX * 2;
 
-  static constexpr float FIXED_DT = 1.0f / 120.0f;
+  static constexpr float FIXED_DT = 1.0f / 60.0f;
   float accumulator = 0.0f;
 
   struct Transform {
@@ -167,6 +175,15 @@ struct Physics2D {
   struct BBox {
     math::vec2 a;
     math::vec2 b;
+
+    inline bool is_point_in_bbox(const math::vec2 &p) {
+      const float min_x = std::min(a[0], b[0]);
+      const float max_x = std::max(a[0], b[0]);
+      const float min_y = std::min(a[1], b[1]);
+      const float max_y = std::max(a[1], b[1]);
+
+      return p[0] >= min_x && p[0] <= max_x && p[1] >= min_y && p[1] <= max_y;
+    }
   };
 
   struct Edge {
@@ -180,14 +197,6 @@ struct Physics2D {
     math::vec2 point = {0, 0};
     math::vec2 normal = {0, 1};
     float depth = 0.0f;
-  };
-
-  struct CircleCollider {
-    float radius;
-
-    bool operator==(const CircleCollider &other) {
-      return math::equal(radius, other.radius);
-    }
   };
 
   struct ConvexCollider {
@@ -214,12 +223,6 @@ struct Physics2D {
     Static,
   };
 
-  enum class ColliderType : uint8_t {
-    None,
-    Circle,
-    Convex,
-  };
-
   enum class RestitutionMode : uint8_t {
     Average,  // (a + b) / 2
     Minimum,  // min(a, b)
@@ -237,7 +240,6 @@ struct Physics2D {
     Transform transform = {};
 
     // Collider
-    ColliderType collider_type = Physics2D::ColliderType::None;
     Handle collider_handle = INVALID_HANDLE;
 
     // Visualization
@@ -249,10 +251,21 @@ struct Physics2D {
     Handle material_handle = INVALID_HANDLE;
   };
 
+  struct Force {
+    math::vec2 pos = {0, 0};
+    float force = 0.0f;
+    float decay_duration = 0.0f; // 0 == impulse
+    float decay_fallof = 1.0f;   // how strogly the force decays
+    float lifetime = 0.0f;
+    bool should_remove = false;
+  };
+
   Pool<PhysicsMaterial, MAX_MATERIALS> materials = {};
-  Pool<CircleCollider, MAX_COLLIDERS> circle_cols = {};
   Pool<ConvexCollider, MAX_COLLIDERS> convex_cols = {};
   Pool<PhysicsBody, MAX_BODIES> bodies = {};
+  Pool<Force, MAX_FORCES> forces = {};
+  std::array<Handle, MAX_FORCES> forces_scratch = {}; // for removal
+  uint32_t num_forces_scratch = 0;
 
   struct Frame {
     struct BroadPhase {
@@ -312,15 +325,24 @@ Handle create_physics_material(Physics2D *p,
                                const Physics2D::PhysicsMaterial m);
 void destroy_physics_material(Physics2D *p, Handle h);
 
+Physics2D::BBox get_world_bbox_convex(const Physics2D::ConvexCollider *c,
+                                      Physics2D::Transform t);
+
 struct PhysicsBodyCreateInfo {
   Physics2D::Transform transform = {};
   Physics2D::BodyType body_type = Physics2D::BodyType::None;
-  Physics2D::ColliderType collider_type = Physics2D::ColliderType::None;
-  Physics2D::CircleCollider circle = {};
   Physics2D::ConvexCollider convex = {};
   Handle material = INVALID_HANDLE;
 };
 Handle create_body_2d(Physics2D *p, const PhysicsBodyCreateInfo *ci);
 void destroy_body_2d(Physics2D *p, const Handle h);
+
+struct ForceCreateInfo {
+  math::vec2 pos = {0, 0};
+  float force = 0.0f;
+  float decay_duration = 0.0f; // 0 == impact
+  float decay_fallof = 1.0f;
+};
+Handle add_force_2d(Physics2D *p, const ForceCreateInfo *ci);
 
 void update_physics(Physics2D *p, float dt, float t);
