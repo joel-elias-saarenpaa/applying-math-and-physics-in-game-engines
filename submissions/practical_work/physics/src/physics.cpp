@@ -5,6 +5,14 @@
 #include <cmath>
 #include <limits>
 
+bool push_pair(auto &arr, uint32_t &count, const auto &p) {
+  if (count >= arr.size()) {
+    return false; // drop the pair
+  }
+  arr[count++] = p;
+  return true;
+}
+
 void set_regular_polygon_verts(Physics2D::ConvexCollider *c, float radius,
                                uint32_t sides) {
   assert(c);
@@ -16,9 +24,9 @@ void set_regular_polygon_verts(Physics2D::ConvexCollider *c, float radius,
 
   for (uint32_t i = 0; i < sides; ++i) {
     const float a = start + static_cast<float>(i) * step;
-    c->local_verts[i] = {radius * std::cos(a), radius * std::sin(a)};
+    c->verts[i] = {radius * std::cos(a), radius * std::sin(a)};
   }
-  c->num_local_verts = sides;
+  c->num_verts = sides;
 }
 
 math::vec2 transform_point(math::vec2 p, Physics2D::Transform t) {
@@ -30,6 +38,15 @@ math::vec2 transform_point(math::vec2 p, Physics2D::Transform t) {
   const float sy = scale * p[1];
 
   return {t.position[0] + c * sx - s * sy, t.position[1] + s * sx + c * sy};
+}
+
+static void transform_convex(const Physics2D::ConvexCollider *in,
+                             const Physics2D::Transform &t,
+                             Physics2D::ConvexCollider *out) {
+  out->num_verts = in->num_verts;
+  for (uint32_t i = 0; i < out->num_verts; ++i) {
+    out->verts[i] = transform_point(in->verts[i], t);
+  }
 }
 
 Handle create_physics_material(Physics2D *p,
@@ -54,8 +71,8 @@ Physics2D::BBox get_world_bbox_convex(const Physics2D::ConvexCollider *c,
   math::vec2 min = {inf, inf};
   math::vec2 max = {-inf, -inf};
 
-  for (uint32_t i = 0; i < c->num_local_verts; i++) {
-    const math::vec2 w = transform_point(c->local_verts[i], t);
+  for (uint32_t i = 0; i < c->num_verts; i++) {
+    const math::vec2 w = transform_point(c->verts[i], t);
     min[0] = std::min(min[0], w[0]);
     min[1] = std::min(min[1], w[1]);
     max[0] = std::max(max[0], w[0]);
@@ -137,7 +154,7 @@ void destroy_body_2d(Physics2D *p, Handle h) {
   // so that those dont need to be recalculated and duplicated in memory
 }
 
-Handle add_force_2d(Physics2D *p, const ForceCreateInfo *ci) {
+Handle add_global_force_2d(Physics2D *p, const ForceCreateInfo *ci) {
   if (p->forces.num_alive + 1 >= Physics2D::MAX_FORCES) {
     return INVALID_HANDLE;
   }
@@ -169,101 +186,109 @@ static float restitution(const Physics2D::PhysicsMaterial *a,
   case Physics2D::RestitutionMode::Maximum:
     return std::max(a->restitution, b->restitution);
   }
+
   return 0.0f;
 }
 
-struct WorldPoly {
-  math::vec2 v[Physics2D::MAX_VERTS_PER_CONVEX];
-  uint32_t n = 0;
-};
-
-static void to_world(const Physics2D::ConvexCollider *c,
-                     const Physics2D::Transform &t, WorldPoly *out) {
-  const float cs = std::cos(t.angle_rad);
-  const float sn = std::sin(t.angle_rad);
-  out->n = c->num_local_verts;
-  for (uint32_t i = 0; i < out->n; ++i) {
-    const math::vec2 &p = c->local_verts[i];
-    out->v[i] = {t.position[0] + cs * p[0] - sn * p[1],
-                 t.position[1] + sn * p[0] + cs * p[1]};
-  }
-}
-
-static void project(const WorldPoly &poly, const math::vec2 &axis, float *mn,
-                    float *mx) {
+static void project(const Physics2D::ConvexCollider &c, const math::vec2 &axis,
+                    float *mn, float *mx) {
   float lo = FLT_MAX, hi = -FLT_MAX;
-  for (uint32_t i = 0; i < poly.n; ++i) {
-    float d = math::dot(poly.v[i], axis);
+
+  for (uint32_t i = 0; i < c.num_verts; ++i) {
+    float d = math::dot(c.verts[i], axis);
     lo = std::min(lo, d);
     hi = std::max(hi, d);
   }
+
   *mn = lo;
   *mx = hi;
 }
 
+// assumes CCW-winding and a y-up coordinate system
 static bool convex_convex_check(Physics2D *p, Handle a, Handle b,
                                 Physics2D::Collision *out) {
+  *out = Physics2D::Collision{}; // default == no collision data
+
   Physics2D::PhysicsBody *a_body = p->bodies.get_data(a);
   Physics2D::PhysicsBody *b_body = p->bodies.get_data(b);
 
-  WorldPoly A, B;
-  to_world(p->convex_cols.get_data(a_body->collider_handle), a_body->transform,
-           &A);
-  to_world(p->convex_cols.get_data(b_body->collider_handle), b_body->transform,
-           &B);
+  Physics2D::ConvexCollider *a_convex_local =
+      p->convex_cols.get_data(a_body->collider_handle);
+  Physics2D::ConvexCollider *b_convex_local =
+      p->convex_cols.get_data(b_body->collider_handle);
 
-  math::vec2 axes[Physics2D::MAX_TEMP_UNIQUE_EDGES];
+  Physics2D::ConvexCollider a_convex_world = {};
+  Physics2D::ConvexCollider b_convex_world = {};
+  transform_convex(a_convex_local, a_body->transform, &a_convex_world);
+  transform_convex(b_convex_local, b_body->transform, &b_convex_world);
+
+  static constexpr uint32_t MAX_TEMP_AXES = Physics2D::MAX_VERTS_PER_CONVEX * 2;
+  math::vec2 axes[MAX_TEMP_AXES];
   uint32_t num_axes = 0;
 
-  auto add_axes = [&](const WorldPoly &poly) {
-    for (uint32_t i = 0; i < poly.n; ++i) {
-      math::vec2 e = math::normalize(poly.v[(i + 1) % poly.n] - poly.v[i]);
+  auto add_axes = [&](const Physics2D::ConvexCollider &col) {
+    auto &verts = col.verts;
+    const uint32_t n = col.num_verts;
+
+    for (uint32_t i = 0; i < n; ++i) {
+      math::vec2 e = math::normalize(verts[(i + 1) % n] - verts[i]);
       math::vec2 ax = {-e[1], e[0]};
-      bool dup = false;
+      bool duplicate = false;
       for (uint32_t k = 0; k < num_axes; ++k) {
         if (std::fabs(math::dot(ax, axes[k])) >= 1.0f - 1e-6f) {
-          dup = true;
+          duplicate = true;
           break;
         }
       }
-      if (!dup) {
-        assert(num_axes < Physics2D::MAX_TEMP_UNIQUE_EDGES);
+      if (!duplicate) {
+        assert(num_axes < MAX_TEMP_AXES);
         axes[num_axes++] = ax;
       }
     }
   };
 
-  add_axes(A);
+  // both collider's axes contribute to the separating-axis check
+  add_axes(a_convex_world);
   const uint32_t num_axes_from_a = num_axes;
-  add_axes(B);
+  add_axes(b_convex_world);
 
   float min_overlap = FLT_MAX;
-  math::vec2 collision_normal = {0, 0};
+  math::vec2 collision_normal = {0, 0}; // points from a to b
   bool ref_from_a = false;
 
+  // get normal and overlap from projected world-space convex colliders
+  // If one projected axis has no overlap, we have found a separating axis
+  // and therefore the objects must not be colliding (SAT)
   for (uint32_t i = 0; i < num_axes; ++i) {
     float a_min, a_max, b_min, b_max;
-    project(A, axes[i], &a_min, &a_max);
-    project(B, axes[i], &b_min, &b_max);
+    project(a_convex_world, axes[i], &a_min, &a_max);
+    project(b_convex_world, axes[i], &b_min, &b_max);
 
     const float overlap_a_to_b = a_max - b_min;
     const float overlap_b_to_a = b_max - a_min;
 
     if (overlap_a_to_b < 0.0f || overlap_b_to_a < 0.0f) {
-      *out = Physics2D::Collision{};
       return false; // separating axis, early out
     }
 
     float overlap;
     math::vec2 normal;
     if (overlap_a_to_b < overlap_b_to_a) {
+      // a is on the low side
+      // a0........b0.............
+      // 0...1...2...3...4...5...
       overlap = overlap_a_to_b;
       normal = axes[i];
     } else {
+      // b is on the low side
+      // b0........a0.............
+      // 0...1...2...3...4...5...
       overlap = overlap_b_to_a;
-      normal = -axes[i];
+      normal = -axes[i]; // axes[i] would be from b to a, but we want normal
+      // from a to b, so we flip axis[i]
     }
 
+    // find the deepest overlapping axis and reference collider
     if (overlap < min_overlap) {
       min_overlap = overlap;
       collision_normal = normal;
@@ -271,39 +296,124 @@ static bool convex_convex_check(Physics2D *p, Handle a, Handle b,
     }
   }
 
-  // Contact point: center of the reference edge most aligned with the normal
-  const math::vec2 edge_normal =
-      ref_from_a ? collision_normal : -collision_normal;
-  const WorldPoly &ref = ref_from_a ? A : B;
+  const math::vec2 ref_normal =
+      math::normalize(ref_from_a ? collision_normal : -collision_normal);
 
-  math::vec2 best_a{}, best_b{};
+  const Physics2D::ConvexCollider &ref =
+      ref_from_a ? a_convex_world : b_convex_world;
+
+  math::vec2 best_edge[2]; // reference edge closest to normal
   float best_dot = -FLT_MAX;
-  for (uint32_t i = 0; i < ref.n; ++i) {
-    math::vec2 va = ref.v[i];
-    math::vec2 vb = ref.v[(i + 1) % ref.n];
+  for (uint32_t i = 0; i < ref.num_verts; ++i) {
+    math::vec2 va = ref.verts[i];
+    math::vec2 vb = ref.verts[(i + 1) % ref.num_verts];
     math::vec2 d = math::normalize(vb - va);
     math::vec2 en = {d[1], -d[0]};
-    float dot = math::dot(en, edge_normal);
+    float dot = math::dot(en, ref_normal);
     if (dot > best_dot) {
       best_dot = dot;
-      best_a = va;
-      best_b = vb;
+      best_edge[0] = va;
+      best_edge[1] = vb;
     }
   }
 
-  *out = Physics2D::Collision{
-      .body_a = a,
-      .body_b = b,
-      .point = (best_a + best_b) * 0.5f,
-      .normal = collision_normal,
-      .depth = min_overlap,
+  // the edge [best_a, best_b] and the reference is like a floor plane
+  // imagine a block that is resting on that floor, and it has a bottom side
+  // that is in contact with the floor
+  //
+  // we want to find the incident edge (imagine like the block's bottom edge)
+  //
+  // then we want to cut that incident edge to the floor edge
+  // now we have two possible contact points
+  //
+  // then we check both points to see if they are floating from the floor and
+  // generate 1-2 real contacts
+  //
+  // sat only works for convex shapes, so the contact points must be from the
+  // same edge
+
+  const Physics2D::ConvexCollider &other =
+      ref_from_a ? b_convex_world : a_convex_world;
+
+  // the incident edge is the edge that points most back at the best reference
+  // normal edge
+
+  math::vec2 incident_edge[2];
+  float min_dot = FLT_MAX;
+  for (uint32_t i = 0; i < other.num_verts; ++i) {
+    math::vec2 va = other.verts[i];
+    math::vec2 vb = other.verts[(i + 1) % other.num_verts];
+
+    math::vec2 d = math::normalize(vb - va);
+    math::vec2 en = {d[1], -d[0]}; // outward normal of this edge
+
+    float dot = math::dot(en, ref_normal);
+    if (dot < min_dot) { // smaller = more opposite
+      min_dot = dot;
+      incident_edge[0] = va;
+      incident_edge[1] = vb;
+    }
+  }
+
+  // now we clip the incident edge on the best normal edge
+  auto clip_segment = [](const math::vec2 in[2], math::vec2 n, float c,
+                         math::vec2 out[2]) -> int {
+    float d0 = math::dot(in[0], n) - c; // <= 0 means keep
+    float d1 = math::dot(in[1], n) - c;
+
+    int count = 0;
+    if (d0 <= 0.0f)
+      out[count++] = in[0];
+    if (d1 <= 0.0f)
+      out[count++] = in[1];
+
+    if (d0 * d1 < 0.0f) { // one end in, one end out: add the crossing point
+      float t = d0 / (d0 - d1);
+      out[count++] = in[0] + (in[1] - in[0]) * t;
+    }
+
+    return count;
   };
+
+  math::vec2 ref_dir = math::normalize(best_edge[1] - best_edge[0]);
+
+  math::vec2 clipped1[2], clipped2[2];
+
+  // cut the part before best_edge[0]
+  if (clip_segment(incident_edge, -ref_dir, -math::dot(best_edge[0], ref_dir),
+                   clipped1) < 2)
+    return false;
+
+  // cut the part after best_edge[1]
+  if (clip_segment(clipped1, ref_dir, math::dot(best_edge[1], ref_dir),
+                   clipped2) < 2)
+    return false;
+
+  float face = math::dot(best_edge[0], ref_normal);
+
+  for (int i = 0; i < 2; ++i) {
+    float sep =
+        math::dot(clipped2[i], ref_normal) - face; // negative = penetrating
+    if (sep <= 0.0f) {
+      out->contact_points[out->num_contacts] = clipped2[i];
+      out->contact_depths[out->num_contacts] =
+          -sep; // store depth as a positive number
+      ++out->num_contacts;
+    }
+  }
+
+  out->body_a = a;
+  out->body_b = b;
+  out->normal_a_to_b = collision_normal;
+
   return true;
 }
+
 static void physics_step(Physics2D *p, float t) {
   Physics2D::Frame &frame = p->frame;
   Physics2D::Frame::BroadPhase &bphase = frame.bphase;
   Physics2D::Frame::NarrowPhase &nphase = frame.nphase;
+  Physics2D::Frame::Stats &stats = frame.stats;
 
   // Constants
   static const float step = Physics2D::FIXED_DT;
@@ -313,8 +423,7 @@ static void physics_step(Physics2D *p, float t) {
   {
     p->bodies.for_each([&](Handle h, Physics2D::PhysicsBody &b) {
       if (b.body_type == Physics2D::BodyType::Static) {
-        // Don't update static bodies
-        return;
+        return; // Don't update static bodies
       }
 
       const float m = b.mass;
@@ -387,7 +496,6 @@ static void physics_step(Physics2D *p, float t) {
       };
 
       // end point
-
       bphase.bbox_end_points[bphase.num_bbox_end_points++] = {
           .body = h,
           .bbox_idx = bbox_idx,
@@ -421,26 +529,30 @@ static void physics_step(Physics2D *p, float t) {
           &bphase.bbox_end_points[i];
 
       if (point->is_starting_point) {
-        // All previous active end points are possible collisions, when the
+        // all previous active end points are possible collisions, when the
         // bbox_end_points is sorted
         for (uint32_t j = 0; j < bphase.num_active; ++j) {
-          bphase.sweep_collisions[bphase.num_sweep_collisions++] =
-              Physics2D::Frame::BroadPhase::ColliderPair{
-                  .body_a = point->body, // current sorted
-                  .bbox_a_idx = point->bbox_idx,
-                  .body_b = bphase.active_list[j]->body, // from active list
-                  .bbox_b_idx = bphase.active_list[j]->bbox_idx,
-              };
+          if (!push_pair(
+                  bphase.sweep_collisions, bphase.num_sweep_collisions,
+                  Physics2D::Frame::BroadPhase::ColliderPair{
+                      .body_a = point->body, // current sorted
+                      .bbox_a_idx = point->bbox_idx,
+                      .body_b = bphase.active_list[j]->body, // from active list
+                      .bbox_b_idx = bphase.active_list[j]->bbox_idx,
+                  })) {
+            // Potential collision, but ignored due to limited memory
+          }
         }
 
         // is starting point, start recording possible collisions
         bphase.active_list[bphase.num_active++] = point;
       } else {
-        // is end point, all collisions have been recorded
-
-        // Find corresponding active starting point (that is to be removed)
-        // and swap with last to maintain a dense array Then decrement the
-        // number of active colliders
+        // is end point, all collisions have been recorded...
+        //
+        // find corresponding active starting point (that is to be removed)
+        // and swap with last to maintain a dense array
+        //
+        // then decrement the number of active colliders
         bool found = false;
         for (uint32_t current_idx = 0; current_idx < bphase.num_active;
              ++current_idx) {
@@ -448,7 +560,7 @@ static void physics_step(Physics2D *p, float t) {
               *starting_point = bphase.active_list[current_idx];
           assert(starting_point->is_starting_point);
 
-          // If found, swap the starting point with the last element and
+          // if found, swap the starting point with the last element and
           // decrease the number of active colliders
           if (starting_point->body == point->body) {
             const uint32_t last_idx = bphase.num_active - 1;
@@ -456,8 +568,7 @@ static void physics_step(Physics2D *p, float t) {
             std::swap(bphase.active_list[current_idx],
                       bphase.active_list[last_idx]);
 
-            // Remove last element
-            bphase.num_active--;
+            bphase.num_active--; // remove last element
 
             found = true;
             break;
@@ -483,7 +594,10 @@ static void physics_step(Physics2D *p, float t) {
 
       const bool y_overlap = (aay <= bby) && (bay <= aby);
       if (y_overlap) {
-        bphase.broad_collisions[bphase.num_broad_collisions++] = *pair;
+        if (!push_pair(bphase.broad_collisions, bphase.num_broad_collisions,
+                       *pair)) {
+          // Potential collision, but ignored due to limited memory
+        }
       }
     }
   }
@@ -498,7 +612,10 @@ static void physics_step(Physics2D *p, float t) {
       // Uses Separated Axis Theorem:
       Physics2D::Collision collision = {};
       if (convex_convex_check(p, pair->body_a, pair->body_b, &collision)) {
-        nphase.narrow_collisions[nphase.num_narrow_collisions++] = collision;
+        if (!push_pair(nphase.narrow_collisions, nphase.num_narrow_collisions,
+                       collision)) {
+          // Potential collision, but ignored due to limited memory
+        }
       }
     }
   }
@@ -535,7 +652,7 @@ static void physics_step(Physics2D *p, float t) {
         math::vec2 u2 = b->velocity; // initial velocity
         math::vec2 u_rel = u2 - u1;  // initial relative velocity
 
-        math::vec2 n = collision.normal;
+        math::vec2 n = collision.normal_a_to_b;
         float u_rel_n = math::dot(u_rel, n); // project to normal
 
         const float k_restitution_threshold = 1.0f; // m/s
@@ -545,7 +662,7 @@ static void physics_step(Physics2D *p, float t) {
           e = 0.0f;
 
         float J_scalar = -((1.0f + e) * u_rel_n) / (inv_m1 + inv_m2);
-        math::vec2 J = J_scalar * collision.normal;
+        math::vec2 J = J_scalar * collision.normal_a_to_b;
         a->velocity -= J * inv_m1;
         b->velocity += J * inv_m2;
       }
@@ -556,24 +673,32 @@ static void physics_step(Physics2D *p, float t) {
     constexpr float PERCENT = 0.4f; // Baumgarte factor
     for (uint32_t i = 0; i < nphase.num_narrow_collisions; i++) {
       const Physics2D::Collision &c = nphase.narrow_collisions[i];
-      Physics2D::PhysicsBody *a = p->bodies.get_data(c.body_a);
-      Physics2D::PhysicsBody *b = p->bodies.get_data(c.body_b);
 
-      float inv_m1 =
-          (a->body_type == Physics2D::BodyType::Static) ? 0.0f : 1.0f / a->mass;
-      float inv_m2 =
-          (b->body_type == Physics2D::BodyType::Static) ? 0.0f : 1.0f / b->mass;
-      float total_inv = inv_m1 + inv_m2;
-      if (total_inv == 0.0f)
-        continue;
+      for (uint32_t i = 0; i < c.num_contacts; i++) {
+        const float depth = c.contact_depths[i];
 
-      float excess = c.depth - SLOP;
-      if (excess <= 0.0f)
-        continue;
+        Physics2D::PhysicsBody *a = p->bodies.get_data(c.body_a);
+        Physics2D::PhysicsBody *b = p->bodies.get_data(c.body_b);
 
-      math::vec2 corr = c.normal * (PERCENT * excess / total_inv);
-      a->transform.position -= corr * inv_m1;
-      b->transform.position += corr * inv_m2;
+        const bool a_static = a->body_type == Physics2D::BodyType::Static;
+        const bool b_static = b->body_type == Physics2D::BodyType::Static;
+
+        // Static bodies have infinite mass
+        float inv_m1 = a_static ? 0.0f : 1.0f / a->mass;
+        float inv_m2 = b_static ? 0.0f : 1.0f / b->mass;
+
+        float total_inv = inv_m1 + inv_m2;
+        if (total_inv == 0.0f)
+          continue; // skip if both are static
+
+        float excess = depth - SLOP;
+        if (excess <= 0.0f)
+          continue;
+
+        math::vec2 corr = c.normal_a_to_b * (PERCENT * excess / total_inv);
+        a->transform.position -= corr * inv_m1;
+        b->transform.position += corr * inv_m2;
+      }
     }
   }
 
@@ -592,6 +717,16 @@ static void physics_step(Physics2D *p, float t) {
     for (uint32_t i = 0; i < p->num_forces_scratch; i++) {
       p->forces.destroy_handle(p->forces_scratch[i]);
     }
+  }
+
+  // Increment stats
+  {
+    stats.max_sweep_pairs =
+        std::max(stats.max_sweep_pairs, bphase.num_sweep_collisions);
+    stats.max_broad_pairs =
+        std::max(stats.max_sweep_pairs, bphase.num_broad_collisions);
+    stats.max_narrow_pairs =
+        std::max(stats.max_narrow_pairs, nphase.num_narrow_collisions);
   }
 }
 

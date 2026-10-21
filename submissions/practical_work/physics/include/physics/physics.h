@@ -155,16 +155,17 @@ template <typename T, uint32_t SIZE> struct Pool {
 };
 
 struct Physics2D {
-  static constexpr uint32_t MAX_BODIES = 128;
+  static constexpr uint32_t MAX_BODIES = 2048;
   static constexpr uint32_t MAX_MATERIALS = 128;
-  static constexpr uint32_t MAX_COLLIDERS = 512;
+  static constexpr uint32_t MAX_COLLIDERS = MAX_BODIES * 3;
   static constexpr uint32_t MAX_VERTS_PER_CONVEX = 32;
   static constexpr uint32_t MAX_FORCES = 32;
 
-  // For narrow phase SAT
-  static constexpr uint32_t MAX_TEMP_UNIQUE_EDGES = MAX_VERTS_PER_CONVEX * 2;
+  static constexpr uint32_t MAX_SWEEP_PAIRS = MAX_BODIES * 128;
+  static constexpr uint32_t MAX_BROAD_PAIRS = MAX_BODIES * 128;
+  static constexpr uint32_t MAX_NARROW_PAIRS = MAX_BODIES * 4;
 
-  static constexpr float FIXED_DT = 1.0f / 60.0f;
+  static constexpr float FIXED_DT = 1.0f / 120.0f;
   float accumulator = 0.0f;
 
   struct Transform {
@@ -186,29 +187,25 @@ struct Physics2D {
     }
   };
 
-  struct Edge {
-    math::vec2 a;
-    math::vec2 b;
-  };
-
   struct Collision {
     Handle body_a = INVALID_HANDLE;
     Handle body_b = INVALID_HANDLE;
-    math::vec2 point = {0, 0};
-    math::vec2 normal = {0, 1};
-    float depth = 0.0f;
+    math::vec2 contact_points[2];
+    float contact_depths[2];
+    uint32_t num_contacts;
+    math::vec2 normal_a_to_b = {0, 1};
   };
 
   struct ConvexCollider {
-    std::array<math::vec2, MAX_VERTS_PER_CONVEX> local_verts;
-    uint32_t num_local_verts = 0;
+    std::array<math::vec2, MAX_VERTS_PER_CONVEX> verts;
+    uint32_t num_verts = 0;
 
     bool operator==(const ConvexCollider &other) {
-      if (num_local_verts != other.num_local_verts)
+      if (num_verts != other.num_verts)
         return false;
 
-      for (uint32_t i = 0; i < num_local_verts; i++) {
-        if (!math::equal(local_verts[i], other.local_verts[i])) {
+      for (uint32_t i = 0; i < num_verts; i++) {
+        if (!math::equal(verts[i], other.verts[i])) {
           return false; // found an unequal vertex
         }
       }
@@ -296,24 +293,24 @@ struct Physics2D {
           {};
       uint32_t num_active = 0;
 
-      std::array<ColliderPair, MAX_COLLIDERS * MAX_COLLIDERS> sweep_collisions =
-          {};
+      std::array<ColliderPair, MAX_SWEEP_PAIRS> sweep_collisions = {};
       uint32_t num_sweep_collisions = 0;
 
-      std::array<ColliderPair, MAX_COLLIDERS * MAX_COLLIDERS> broad_collisions =
-          {};
+      std::array<ColliderPair, MAX_BROAD_PAIRS> broad_collisions = {};
       uint32_t num_broad_collisions = 0;
 
     } bphase;
 
     struct NarrowPhase {
-      std::array<Edge, MAX_TEMP_UNIQUE_EDGES> temp_unique_edges = {};
-
-      std::array<Collision, MAX_COLLIDERS * MAX_COLLIDERS> narrow_collisions =
-          {};
+      std::array<Collision, MAX_NARROW_PAIRS> narrow_collisions = {};
       uint32_t num_narrow_collisions = 0;
     } nphase;
 
+    struct Stats {
+      uint32_t max_sweep_pairs = 0;
+      uint32_t max_broad_pairs = 0;
+      uint32_t max_narrow_pairs = 0;
+    } stats;
   } frame;
 };
 
@@ -343,6 +340,6 @@ struct ForceCreateInfo {
   float decay_duration = 0.0f; // 0 == impact
   float decay_fallof = 1.0f;
 };
-Handle add_force_2d(Physics2D *p, const ForceCreateInfo *ci);
+Handle add_global_force_2d(Physics2D *p, const ForceCreateInfo *ci);
 
 void update_physics(Physics2D *p, float dt, float t);

@@ -40,8 +40,8 @@ static void glfw_error_callback(int error, const char *description) {
   fprintf(stderr, "GLFW Error %d: %s\n", error, description);
 }
 
-static Handle create_static_box_2d(Physics2D *p, math::vec2 pos, float half_w,
-                                   float half_h, Handle material,
+static Handle create_static_box_2d(Physics2D *p, math::vec2 pos,
+                                   math::vec2 half_size, Handle material,
                                    float angle_rad = 0.0f) {
   PhysicsBodyCreateInfo ci = {};
   ci.transform.position = pos;
@@ -49,11 +49,14 @@ static Handle create_static_box_2d(Physics2D *p, math::vec2 pos, float half_w,
   ci.body_type = Physics2D::BodyType::Static;
   ci.material = material;
 
-  ci.convex.num_local_verts = 4;
-  ci.convex.local_verts[0] = {-half_w, -half_h};
-  ci.convex.local_verts[1] = {half_w, -half_h};
-  ci.convex.local_verts[2] = {half_w, half_h};
-  ci.convex.local_verts[3] = {-half_w, half_h};
+  const float half_w = half_size[0];
+  const float half_h = half_size[1];
+
+  ci.convex.num_verts = 4;
+  ci.convex.verts[0] = {-half_w, -half_h};
+  ci.convex.verts[1] = {half_w, -half_h};
+  ci.convex.verts[2] = {half_w, half_h};
+  ci.convex.verts[3] = {-half_w, half_h};
 
   return create_body_2d(p, &ci);
 }
@@ -123,41 +126,17 @@ int main() {
 
   Physics2D *physics_2d = new Physics2D();
 
-  Handle bouncy = create_physics_material(
-      physics_2d, Physics2D::PhysicsMaterial{
-                      .restitution = 1.0f,
-                      .restitutionMode = Physics2D::RestitutionMode::Average,
-                  });
-
   Handle rubber = create_physics_material(
       physics_2d, Physics2D::PhysicsMaterial{
                       .restitution = 0.8f,
                       .restitutionMode = Physics2D::RestitutionMode::Average,
                   });
 
-  // Handle wood = create_physics_material(
-  //     physics_2d, Physics2D::PhysicsMaterial{
-  //                     .restitution = 0.4f,
-  //                     .restitutionMode = Physics2D::RestitutionMode::Average,
-  //                 });
-
   Handle stone = create_physics_material(
       physics_2d, Physics2D::PhysicsMaterial{
                       .restitution = 0.1f,
                       .restitutionMode = Physics2D::RestitutionMode::Average,
                   });
-
-  // Handle sticky = create_physics_material(
-  //     physics_2d, Physics2D::PhysicsMaterial{
-  //                     .restitution = 0.0f,
-  //                     .restitutionMode = Physics2D::RestitutionMode::Minimum,
-  //                 });
-
-  // Handle trampoline = create_physics_material(
-  //     physics_2d, Physics2D::PhysicsMaterial{
-  //                     .restitution = 1.2f,
-  //                     .restitutionMode = Physics2D::RestitutionMode::Maximum,
-  //                 });
 
   auto add_random_convex_body = [&](math::vec2 pos) {
     Physics2D::Transform t = {};
@@ -169,22 +148,17 @@ int main() {
     convex_info.body_type = Physics2D::BodyType::Dynamic;
     convex_info.convex = {};
     uint32_t sides = math::random_range(3, 18);
-    float radius = math::random_range(0.5f, 2.4f);
+    // float radius = math::random_range(0.5f, 2.4f);
+    float radius = math::random_range(0.2f, 0.4f);
     set_regular_polygon_verts(&convex_info.convex, radius, sides);
     convex_info.material = rubber;
 
-    Handle h = create_body_2d(physics_2d, &convex_info);
-
-    if (h.valid()) {
-      Physics2D::PhysicsBody *b = physics_2d->bodies.get_data(h);
-      b->velocity = {math::random_range(-5.0f, 5.0f),
-                     math::random_range(-5.0f, 5.0f)};
-    }
+    create_body_2d(physics_2d, &convex_info);
   };
 
   // Create convex bodies
   {
-    static constexpr uint32_t num_convex_cols = Physics2D::MAX_BODIES / 2;
+    static constexpr uint32_t num_convex_cols = Physics2D::MAX_BODIES - 20;
     const float spawn_bounds = (float)half_h - 5.0f;
     for (uint32_t i = 0; i < num_convex_cols; i++) {
       math::vec2 pos = {math::random_range(-spawn_bounds, spawn_bounds),
@@ -193,37 +167,9 @@ int main() {
     }
   }
 
-  // Create walls
-  {
-    Handle wall_material = stone;
-
-    int fb_w = 0, fb_h = 0;
-    glfwGetFramebufferSize(window, &fb_w, &fb_h);
-    const float start_aspect = (float)fb_w / (float)fb_h;
-
-    const float wall_half_t = 0.5f;
-    // Outer wall faces land exactly on the screen edges
-    const float arena_half_w = half_h * start_aspect - wall_half_t;
-    const float box_half_w = arena_half_w + wall_half_t;
-    // Centers pulled in by one thickness so the floor/ceiling are fully visible
-    // too
-    const float arena_half_h = half_h - wall_half_t;
-
-    // floor
-    create_static_box_2d(physics_2d, {0.0f, -arena_half_h}, box_half_w,
-                         wall_half_t, wall_material);
-    // ceiling
-    create_static_box_2d(physics_2d, {0.0f, arena_half_h}, box_half_w,
-                         wall_half_t, wall_material);
-    // left wall
-    create_static_box_2d(physics_2d, {-arena_half_w, 0.0f}, wall_half_t, half_h,
-                         wall_material);
-    // right wall
-    create_static_box_2d(physics_2d, {arena_half_w, 0.0f}, wall_half_t, half_h,
-                         wall_material);
-  }
-
   while (!glfwWindowShouldClose(window)) {
+    bool view_size_changed = false;
+
     // BEGIN FRAME
     {
       double t1 = time_now();
@@ -244,8 +190,15 @@ int main() {
 
       glfwGetFramebufferSize(window, &display_w, &display_h);
 
-      vp_w = (float)display_w;
-      vp_h = (float)display_h;
+      if (!math::equal(vp_w, (float)display_w) ||
+          !math::equal(vp_h, (float)display_h)) {
+        vp_w = (float)display_w;
+        vp_h = (float)display_h;
+        view_size_changed = true;
+      } else {
+        view_size_changed = false;
+      }
+
       vp_origin = {0, 0};
     }
 
@@ -265,24 +218,99 @@ int main() {
                     vp_origin[1] + (1.0f - (ndc[1] * 0.5f + 0.5f)) * vp_h);
     };
 
-    // Mouse to world (inverse of the ortho projection)
+    auto screen_to_world = [&](const ImVec2 &sp) -> math::vec2 {
+      // screen to NDC (flip Y back)
+      float ndc_x = ((sp.x - vp_origin[0]) / vp_w) * 2.0f - 1.0f;
+      float ndc_y = (1.0f - (sp.y - vp_origin[1]) / vp_h) * 2.0f - 1.0f;
+
+      math::mat4 inv_view_proj = math::inverse(view_proj);
+
+      // unproject near and far points (OpenGL clip space is -1 to 1)
+      math::vec4 n = inv_view_proj * math::vec4(ndc_x, ndc_y, -1.0f, 1.0f);
+      math::vec4 f = inv_view_proj * math::vec4(ndc_x, ndc_y, 1.0f, 1.0f);
+      n = n / n[3]; // perspective divide
+      f = f / f[3];
+
+      // intersect ray with z = 0 plane
+      float t = n[2] / (n[2] - f[2]);
+      return {n[0] + t * (f[0] - n[0]), n[1] + t * (f[1] - n[1])};
+    };
+
     const ImVec2 mp = ImGui::GetMousePos();
-    const float ndc_x = ((mp.x - vp_origin.x) / vp_w) * 2.0f - 1.0f;
-    const float ndc_y = 1.0f - ((mp.y - vp_origin.y) / vp_h) * 2.0f;
-    const math::vec2 mouse_world = {camera_pos[0] + ndc_x * half_w,
-                                    camera_pos[1] + ndc_y * half_h};
+    const math::vec2 mouse_wpos = screen_to_world(mp);
 
     // UPDATE FRAME
     {
+      const Physics2D::Frame &frame = physics_2d->frame;
+      const auto &bp = frame.bphase;
+      const auto &np = frame.nphase;
+      auto &s = physics_2d->frame.stats;
+
+      ImGuiIO &io = ImGui::GetIO();
+
+      // Update arena wall bounds
+      {
+        static Handle floor = INVALID_HANDLE;
+        static Handle ceiling = INVALID_HANDLE;
+        static Handle lwall = INVALID_HANDLE;
+        static Handle rwall = INVALID_HANDLE;
+
+        if (view_size_changed) {
+
+          if (floor.valid())
+            destroy_body_2d(physics_2d, floor);
+          if (ceiling.valid())
+            destroy_body_2d(physics_2d, ceiling);
+          if (lwall.valid())
+            destroy_body_2d(physics_2d, lwall);
+          if (rwall.valid())
+            destroy_body_2d(physics_2d, rwall);
+
+          const Handle &wall_material = stone;
+          const float wall_thickness = 0.5f;
+          const float arena_half_w = half_h * aspect;
+          const float arena_half_h = half_h;
+
+          static bool visible = false;
+
+          floor = create_static_box_2d(
+              physics_2d,
+              {0, -arena_half_h +
+                      (visible ? +wall_thickness : -wall_thickness) - 0.1f},
+              {arena_half_w - wall_thickness * 2 - 1e-5f, wall_thickness},
+              wall_material);
+
+          ceiling = create_static_box_2d(
+              physics_2d,
+              {0, arena_half_h + (visible ? -wall_thickness : +wall_thickness) +
+                      0.1f},
+              {arena_half_w - wall_thickness * 2 - 1e-5f, wall_thickness},
+              wall_material);
+
+          lwall = create_static_box_2d(
+              physics_2d,
+              {-arena_half_w + (visible ? +wall_thickness : -wall_thickness),
+               0},
+              {wall_thickness, arena_half_h}, wall_material);
+
+          rwall = create_static_box_2d(
+              physics_2d,
+              {arena_half_w + (visible ? -wall_thickness : +wall_thickness), 0},
+              {wall_thickness, arena_half_h}, wall_material);
+        }
+      }
+
       // Mouse force-field
-      if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-        ForceCreateInfo ci = {
-            .pos = mouse_world,
-            .force = 10.0f,
-            .decay_duration = 0.0f,
-            .decay_fallof = 0.1f,
-        };
-        add_force_2d(physics_2d, &ci);
+      if (!io.WantCaptureMouse) {
+        if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+          ForceCreateInfo ci = {
+              .pos = mouse_wpos,
+              .force = 20.0f,
+              .decay_duration = 0.0f,
+              .decay_fallof = 0.1f,
+          };
+          add_global_force_2d(physics_2d, &ci);
+        }
       }
 
       // Add/remove colliders with right-click
@@ -294,16 +322,30 @@ int main() {
                     physics_2d->convex_cols.get_data(b.collider_handle);
 
                 Physics2D::BBox bb = get_world_bbox_convex(c, b.transform);
-                return bb.is_point_in_bbox(mouse_world);
+                return bb.is_point_in_bbox(mouse_wpos);
               });
 
           if (b.valid()) {
             destroy_body_2d(physics_2d, b);
           } else {
-            add_random_convex_body(mouse_world);
+            add_random_convex_body(mouse_wpos);
           }
         }
       }
+
+      // // Reset out-of-bounds bodies
+      // {
+      //   physics_2d->bodies.for_each([&](Handle h, Physics2D::PhysicsBody &b)
+      //   {
+      //     math::vec2 max_offset = {2.0f, 2.0f};
+      //     Physics2D::BBox bb = {math::vec2{-half_w, -half_h} - max_offset,
+      //                           math::vec2{half_w, half_h} + max_offset};
+      //     if (!bb.is_point_in_bbox(b.transform.position)) {
+      //       b.transform.position = {0, 0};
+      //       b.velocity = {0, 0};
+      //     }
+      //   });
+      // }
 
       // Update physics
       {
@@ -355,104 +397,11 @@ int main() {
           }
         }
 
-        // Draw bodies
-        {
-          physics_2d->bodies.for_each([&](Physics2D::PhysicsBody &body) {
-            const Physics2D::Transform &t = body.transform;
-
-            float r, g, b;
-            math::vec3 hsv = body.hsv_color;
-            ImGui::ColorConvertHSVtoRGB(hsv[0], hsv[1], hsv[2], r, g, b);
-            ImU32 color = ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, 1.0f));
-
-            Physics2D::ConvexCollider *convex =
-                physics_2d->convex_cols.get_data(body.collider_handle);
-
-            const uint32_t num_points = convex->num_local_verts + 1;
-            std::vector<ImVec2> points(num_points);
-
-            for (uint32_t i = 0; i < num_points; i++) {
-              math::vec2 local_p;
-              if (i < num_points - 1) {
-                local_p = convex->local_verts[i];
-              } else {
-                local_p = convex->local_verts[0];
-              }
-              const math::vec2 &world_p = transform_point(local_p, t);
-              const ImVec2 &screen_p = world_to_screen(world_p);
-              points[i] = screen_p;
-            }
-
-            dl->AddConvexPolyFilled(points.data(), num_points, color);
-          });
-        }
-
-        // Draw debug info
-        {
-          const Physics2D::Frame &frame = physics_2d->frame;
-          const Physics2D::Frame::BroadPhase &bphase = frame.bphase;
-          const Physics2D::Frame::NarrowPhase &nphase = frame.nphase;
-
-          // // Draw bboxes
-          // {
-          //   for (uint32_t i = 0; i < bphase.num_wspace_bboxes; i++) {
-          //     const Physics2D::BBox &bb = bphase.wspace_bboxes[i];
-          //
-          //     ImVec2 a = world_to_screen(bb.a);
-          //     ImVec2 b = world_to_screen(bb.b);
-          //
-          //     ImColor color = ImColor(0, 255, 0, 255);
-          //
-          //     dl->AddRect(a, b, color);
-          //   }
-          // }
-
-          // // Draw end points
-          // {
-          //   for (uint32_t i = 0; i < bphase.num_bbox_end_points; i++) {
-          //     ImVec2 a = world_to_screen({bphase.bbox_end_points[i].point,
-          //     0});
-          //
-          //     ImColor color = ImColor(0, 255, 0, 255);
-          //     dl->AddCircleFilled(a, 0.2f * pixels_per_unit, color);
-          //   }
-          // }
-
-          // // Draw broad phase collisions
-          // {
-          //   for (uint32_t i = 0; i < bphase.num_broad_collisions; i++) {
-          //     const Physics2D::Frame::BroadPhase::ColliderPair &collision =
-          //         bphase.broad_collisions[i];
-          //
-          //     ImVec2 a =
-          //         world_to_screen(physics_2d->bodies.get_data(collision.body_a)
-          //                             ->transform.position);
-          //     ImVec2 b =
-          //         world_to_screen(physics_2d->bodies.get_data(collision.body_b)
-          //                             ->transform.position);
-          //
-          //     ImColor color = ImColor(0, 255, 0, 255);
-          //     dl->AddLine(a, b, color);
-          //   }
-          // }
-
-          // // Draw narrow phase collisions
-          // {
-          //   for (uint32_t i = 0; i < nphase.num_narrow_collisions; i++) {
-          //     const Physics2D::Collision &collision =
-          //         nphase.narrow_collisions[i];
-          //
-          //     ImColor normal_color = ImColor(255, 0, 0, 255);
-          //     ImVec2 n_p0 = world_to_screen(collision.point);
-          //     ImVec2 n_p1 = world_to_screen(collision.point +
-          //     collision.normal); dl->AddLine(n_p0, n_p1, normal_color);
-          //
-          //     dl->AddCircleFilled(world_to_screen(collision.point),
-          //                         0.5f * pixels_per_unit,
-          //                         ImColor(0, 0, 0, 255));
-          //   }
-          // }
-        }
+        static bool draw_bodies = true;
+        static bool draw_bboxes = false;
+        static bool draw_sweep_endpoints = false;
+        static bool draw_broad_collisions = false;
+        static bool draw_narrow_collisions = false;
 
         // Draw guide
         {
@@ -471,7 +420,127 @@ int main() {
           ImGui::TextUnformatted("Hold mouse left to create a forcefield");
           ImGui::TextUnformatted("Right-click empty space to create a body");
           ImGui::TextUnformatted("Right-click on a body to delete it");
+
+          ImGui::Checkbox("Draw bodies ", &draw_bodies);
+          ImGui::Checkbox("Draw bboxes", &draw_bboxes);
+          ImGui::Checkbox("Draw sweep endpoints", &draw_sweep_endpoints);
+          ImGui::Checkbox("Draw broad-phase collisions",
+                          &draw_broad_collisions);
+          ImGui::Checkbox("Draw narrow-phase collisions",
+                          &draw_narrow_collisions);
+
+          ImGui::Text("Sweep:  %u / %u (peak %u)", bp.num_sweep_collisions,
+                      (unsigned)bp.sweep_collisions.size(), s.max_sweep_pairs);
+
+          ImGui::Text("Broad:  %u / %u (peak %u)", bp.num_broad_collisions,
+                      (unsigned)bp.broad_collisions.size(), s.max_broad_pairs);
+
+          ImGui::Text("Narrow: %u / %u (peak %u)", np.num_narrow_collisions,
+                      (unsigned)np.narrow_collisions.size(),
+                      s.max_narrow_pairs);
+
+          if (ImGui::Button("Reset peaks")) {
+            s.max_sweep_pairs = 0;
+            s.max_broad_pairs = 0;
+            s.max_narrow_pairs = 0;
+          }
           ImGui::End();
+        }
+
+        // Draw bodies
+        if (draw_bodies) {
+          physics_2d->bodies.for_each([&](Physics2D::PhysicsBody &body) {
+            const Physics2D::Transform &t = body.transform;
+
+            float r, g, b;
+            math::vec3 hsv = body.hsv_color;
+            ImGui::ColorConvertHSVtoRGB(hsv[0], hsv[1], hsv[2], r, g, b);
+            ImU32 color = ImGui::ColorConvertFloat4ToU32(ImVec4(r, g, b, 1.0f));
+
+            Physics2D::ConvexCollider *convex =
+                physics_2d->convex_cols.get_data(body.collider_handle);
+
+            const uint32_t num_points = convex->num_verts + 1;
+            std::vector<ImVec2> points(num_points);
+
+            for (uint32_t i = 0; i < num_points; i++) {
+              math::vec2 local_p;
+              if (i < num_points - 1) {
+                local_p = convex->verts[i];
+              } else {
+                local_p = convex->verts[0];
+              }
+              const math::vec2 &world_p = transform_point(local_p, t);
+              const ImVec2 &screen_p = world_to_screen(world_p);
+              points[i] = screen_p;
+            }
+
+            dl->AddConvexPolyFilled(points.data(), num_points, color);
+          });
+        }
+
+        // Draw debug info
+        {
+
+          // Draw bboxes
+          if (draw_bboxes) {
+            for (uint32_t i = 0; i < bp.num_wspace_bboxes; i++) {
+              const Physics2D::BBox &bb = bp.wspace_bboxes[i];
+
+              ImVec2 a = world_to_screen(bb.a);
+              ImVec2 b = world_to_screen(bb.b);
+
+              ImColor color = ImColor(0, 255, 0, 255);
+
+              dl->AddRect(a, b, color);
+            }
+          }
+
+          // Draw end points
+          if (draw_sweep_endpoints) {
+            for (uint32_t i = 0; i < bp.num_bbox_end_points; i++) {
+              ImVec2 a = world_to_screen({bp.bbox_end_points[i].point, 0});
+
+              ImColor color = ImColor(0, 255, 0, 255);
+              dl->AddCircleFilled(a, 0.2f * pixels_per_unit, color);
+            }
+          }
+
+          // Draw broad phase collisions
+          if (draw_broad_collisions) {
+            for (uint32_t i = 0; i < bp.num_broad_collisions; i++) {
+              const Physics2D::Frame::BroadPhase::ColliderPair &collision =
+                  bp.broad_collisions[i];
+
+              ImVec2 a =
+                  world_to_screen(physics_2d->bodies.get_data(collision.body_a)
+                                      ->transform.position);
+              ImVec2 b =
+                  world_to_screen(physics_2d->bodies.get_data(collision.body_b)
+                                      ->transform.position);
+
+              ImColor color = ImColor(0, 255, 0, 255);
+              dl->AddLine(a, b, color);
+            }
+          }
+
+          // Draw narrow phase collisions
+          if (draw_narrow_collisions) {
+            for (uint32_t i = 0; i < np.num_narrow_collisions; i++) {
+              const Physics2D::Collision &collision = np.narrow_collisions[i];
+
+              for (uint32_t i = 0; i < collision.num_contacts; i++) {
+                math::vec2 p = collision.contact_points[i];
+
+                dl->AddLine(world_to_screen(p),
+                            world_to_screen(p + collision.normal_a_to_b),
+                            ImColor(255, 0, 0, 255));
+
+                dl->AddCircleFilled(world_to_screen(p), 0.5f * pixels_per_unit,
+                                    ImColor(0, 0, 0, 255));
+              }
+            }
+          }
         }
       }
     }
