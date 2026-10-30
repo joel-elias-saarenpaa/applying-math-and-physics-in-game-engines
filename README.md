@@ -24,7 +24,7 @@ Laita täppä päälle, kun olet tehnyt tehtävän valmiiksi.
 - [x] Tehtävä 6: Jousivoima
 - [x] Tehtävä 7: Massallinen törmäys
 - [x] Tehtävä 8: Yksinkertainen autopelin fysiikka
-- [ ] Harjoitustyö
+- [x] Harjoitustyö
 
 Deadline: **31.12.2026 klo 23:59**
 
