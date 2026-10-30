@@ -12,7 +12,11 @@
       "binaryDir": "${sourceDir}/build/${presetName}",
       "installDir": "${sourceDir}/install/${presetName}",
       "cacheVariables": {
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_USE_WIN32_THREADS_INIT": true,
+        "CMAKE_HAVE_LIBC_PTHREAD": false,
+        "CMAKE_THREAD_LIBS_INIT": "",
+        "CMAKE_TRY_COMPILE_TARGET_TYPE": "STATIC_LIBRARY"
       }
     },
     {

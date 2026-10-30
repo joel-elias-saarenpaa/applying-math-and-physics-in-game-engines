@@ -20,5 +20,5 @@ include_directories("include")
 file(GLOB_RECURSE GAME_MAT_PHYS_INC_FILES "./include/*.h")
 
 # suoritattavat sovellukset:
-add_subdirectory("notebooks")
+# add_subdirectory("notebooks")
 add_subdirectory("submissions")

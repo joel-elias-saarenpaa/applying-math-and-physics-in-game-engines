@@ -126,8 +126,6 @@ Handle create_body_2d(Physics2D *p, const PhysicsBodyCreateInfo *ci) {
   // Golden-ratio hue spreading: consecutive handles get well-separated hues
   constexpr float golden = 0.61803398875f;
 
-  // Fold generation in as a separate offset so reused slots get a different
-  // color
   float h =
       std::fmod((float)bh.index * golden + (float)bh.generation * 0.173f, 1.0f);
 
@@ -409,14 +407,12 @@ static bool convex_convex_check(Physics2D *p, Handle a, Handle b,
   return true;
 }
 
-static void physics_step(Physics2D *p, float t) {
+static void physics_step(Physics2D *p, float step, float t) {
   Physics2D::Frame &frame = p->frame;
   Physics2D::Frame::BroadPhase &bphase = frame.bphase;
   Physics2D::Frame::NarrowPhase &nphase = frame.nphase;
   Physics2D::Frame::Stats &stats = frame.stats;
 
-  // Constants
-  static const float step = Physics2D::FIXED_DT;
   static const math::vec2 g = math::vec2{0, -9.81f};
 
   // Integrate positions and velocities (semi-implicit Euler)
@@ -431,7 +427,7 @@ static void physics_step(Physics2D *p, float t) {
       const math::vec2 F_gravity = m * g;
       math::vec2 F = F_gravity;
 
-      // apply external (user) forces
+      // apply external forces
       p->forces.for_each([&](Physics2D::Force &f) {
         const math::vec2 delta = b.transform.position - f.pos;
         const float len = math::length(delta);
@@ -439,7 +435,7 @@ static void physics_step(Physics2D *p, float t) {
         // impulse
         if (f.decay_duration <= 1e-6f) {
           F += delta / len * f.force;
-          f.should_remove = true; // or erase from the pool
+          f.should_remove = true;
           return;
         }
 
@@ -466,8 +462,6 @@ static void physics_step(Physics2D *p, float t) {
 
   // Broad Phase
   {
-    Physics2D::Frame::BroadPhase &bphase = frame.bphase;
-
     auto body_has_collider = [](Physics2D::PhysicsBody &b) {
       return b.collider_handle.valid();
     };
@@ -731,16 +725,17 @@ static void physics_step(Physics2D *p, float t) {
 }
 
 void update_physics(Physics2D *p, float dt, float t) {
-  constexpr int MAX_STEPS_PER_FRAME = 2; // safe if fps >= 30
+  static constexpr int MAX_STEPS_PER_FRAME = 2; // safe if fps >= 30
+  static constexpr float step = Physics2D::FIXED_DT;
 
   p->accumulator += dt;
   int steps = 0;
-  while (p->accumulator >= Physics2D::FIXED_DT && steps < MAX_STEPS_PER_FRAME) {
-    physics_step(p, t);
-    p->accumulator -= Physics2D::FIXED_DT;
+  while (p->accumulator >= step && steps < MAX_STEPS_PER_FRAME) {
+    physics_step(p, step, t);
+    p->accumulator -= step;
     ++steps;
   }
 
-  if (p->accumulator >= Physics2D::FIXED_DT)
+  if (p->accumulator >= step)
     p->accumulator = 0.0f;
 }

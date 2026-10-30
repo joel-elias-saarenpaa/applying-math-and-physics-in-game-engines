@@ -118,12 +118,6 @@ int main() {
 
   const float half_h = 20.0f;
 
-  int display_w = 0;
-  int display_h = 0;
-  float vp_w = 0.0f;
-  float vp_h = 0.0f;
-  ImVec2 vp_origin = {0, 0};
-
   Physics2D *physics_2d = new Physics2D();
 
   Handle rubber = create_physics_material(
@@ -148,8 +142,7 @@ int main() {
     convex_info.body_type = Physics2D::BodyType::Dynamic;
     convex_info.convex = {};
     uint32_t sides = math::random_range(3, 18);
-    // float radius = math::random_range(0.5f, 2.4f);
-    float radius = math::random_range(0.2f, 0.4f);
+    float radius = math::random_range(0.5f, 2.4f);
     set_regular_polygon_verts(&convex_info.convex, radius, sides);
     convex_info.material = rubber;
 
@@ -158,7 +151,7 @@ int main() {
 
   // Create convex bodies
   {
-    static constexpr uint32_t num_convex_cols = Physics2D::MAX_BODIES - 20;
+    static constexpr uint32_t num_convex_cols = 128;
     const float spawn_bounds = (float)half_h - 5.0f;
     for (uint32_t i = 0; i < num_convex_cols; i++) {
       math::vec2 pos = {math::random_range(-spawn_bounds, spawn_bounds),
@@ -167,9 +160,14 @@ int main() {
     }
   }
 
-  while (!glfwWindowShouldClose(window)) {
-    bool view_size_changed = false;
+  bool view_size_changed = false;
+  int display_w = 0;
+  int display_h = 0;
+  float vp_w = 0.0f;
+  float vp_h = 0.0f;
+  ImVec2 vp_origin = {0, 0};
 
+  while (!glfwWindowShouldClose(window)) {
     // BEGIN FRAME
     {
       double t1 = time_now();
@@ -277,14 +275,14 @@ int main() {
               physics_2d,
               {0, -arena_half_h +
                       (visible ? +wall_thickness : -wall_thickness) - 0.1f},
-              {arena_half_w - wall_thickness * 2 - 1e-5f, wall_thickness},
+              {arena_half_w - wall_thickness * 2, wall_thickness},
               wall_material);
 
           ceiling = create_static_box_2d(
               physics_2d,
               {0, arena_half_h + (visible ? -wall_thickness : +wall_thickness) +
                       0.1f},
-              {arena_half_w - wall_thickness * 2 - 1e-5f, wall_thickness},
+              {arena_half_w - wall_thickness * 2, wall_thickness},
               wall_material);
 
           lwall = create_static_box_2d(
@@ -332,20 +330,6 @@ int main() {
           }
         }
       }
-
-      // // Reset out-of-bounds bodies
-      // {
-      //   physics_2d->bodies.for_each([&](Handle h, Physics2D::PhysicsBody &b)
-      //   {
-      //     math::vec2 max_offset = {2.0f, 2.0f};
-      //     Physics2D::BBox bb = {math::vec2{-half_w, -half_h} - max_offset,
-      //                           math::vec2{half_w, half_h} + max_offset};
-      //     if (!bb.is_point_in_bbox(b.transform.position)) {
-      //       b.transform.position = {0, 0};
-      //       b.velocity = {0, 0};
-      //     }
-      //   });
-      // }
 
       // Update physics
       {
