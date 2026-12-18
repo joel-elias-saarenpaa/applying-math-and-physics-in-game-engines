@@ -85,6 +85,8 @@ LLM's were used as a secondary tool for research, debugging and learning. I work
 
 ## Coursework
 
+The coursework can be found under 'submissions'-folder.
+
 ### Custom Math Lib
 
 <img width="858" height="953" alt="image" src="https://github.com/user-attachments/assets/383c737f-0e8d-4b5c-904d-09fcb09f6bbb" />
