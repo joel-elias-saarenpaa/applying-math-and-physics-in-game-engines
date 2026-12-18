@@ -81,7 +81,7 @@ if (steps >= max_steps) {
 
 ## LLM Disclosure
 
-LLM's were used only for research and bugfixing
+LLM's were used as a secondary tool for research, debugging and learning. I worked through each problem step by step, thinking about library API design and trying to understand the underlying math and physics problems.
 
 ## Coursework
 
