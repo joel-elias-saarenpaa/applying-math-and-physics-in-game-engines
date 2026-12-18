@@ -1,4 +1,4 @@
-# Applying Math And Physics In Game Engines
+# Applying Math and Physics in Game Engines
 
 ## Description
 
@@ -21,7 +21,7 @@
 
 ## Problems, Solutions, and Lessons Learned
 
-### Integration of small derivatives
+### Integration of Small Derivatives
 
 Problem:
 
@@ -41,7 +41,7 @@ Solution:
 The fix is not to find a magic delta-time, but to decouple the physics to its own step:
 
 ```
-accumulator += clamped_dt;           // clamp dt to avoid the "spiral of death"
+accumulator += dt;
 while (accumulator >= fixed_dt) {    // e.g. fixed_dt = 1.0f/60.0f "physics step"
     step(fixed_dt); 
     accumulator -= fixed_dt;
@@ -66,6 +66,18 @@ Solution:
 
 The solution has two parts: 1) Keep the physics step cost as small as possible 2) Stop the debt from growing, by clamping frame time `dt = min(dt, 0.05)`, discarding too big values (e.g. window was dragged) and limiting the amount of steps per frame. The 0.05 -value depends on the application and can be too small or large, but a good balance is to find a value that reflects how slow the game can be and still run at its worst, e.g. 1.0/20.0 = 0.05ms (20fps).
 
+```
+steps = 0
+accumulator += clamped_dt;                                 // clamp dt to avoid the "spiral of death"
+while (accumulator >= fixed_dt && steps <= max_steps) {    // e.g. fixed_dt = 1.0f/60.0f "physics step"
+    step(fixed_dt); 
+    accumulator -= fixed_dt;
+    steps += 1;
+}
+if (steps >= max_steps) {
+    accumulator = 0;
+}
+```
 
 ## LLM Disclosure
 
