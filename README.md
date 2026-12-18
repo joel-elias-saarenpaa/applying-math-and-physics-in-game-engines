@@ -1,48 +1,28 @@
-# Matematiikan ja fysiikan soveltaminen pelimoottoreissa
+## Custom Math Lib
 
-Linkki kurssimateriaali-repoon: <https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/kurssimateriaali>
+<img width="858" height="953" alt="image" src="https://github.com/user-attachments/assets/383c737f-0e8d-4b5c-904d-09fcb09f6bbb" />
+<img width="1038" height="792" alt="image" src="https://github.com/user-attachments/assets/321b6fe5-ec7b-4c34-9038-b9a0fdfe25fe" />
 
-Tämä repo on kurssin **työtila ja palautuskanava** (C++/GLM + tehtävät). Virallinen kurssiarvosana kirjataan opintorekisteriin ([Tutkintosääntö, §27]).
+## Separated Axis Theorem
 
-Author: Elias Saarenpää TTV23SP
+https://github.com/user-attachments/assets/20f1e52e-2bba-4ce6-b58f-64cfb2cb41ed
 
-# Tehtävälista
+## Particles
+ 
+https://github.com/user-attachments/assets/91cf4941-7550-48b8-9384-81b86771c790
 
-Laita täppä päälle, kun olet tehnyt tehtävän valmiiksi.
+## Spring Force
 
-[Matematiikan tehtävät](https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/kurssimateriaali/-/blob/main/assignments/matematiikan_ohjelmoinnin_tehtavat.md):
+https://github.com/user-attachments/assets/29213bb4-51a8-4af3-95c9-3137caa82b3f
 
-- [x] Tehtävä 0: Repositoryn kuntoon laittaminen
-- [x] Tehtävä 1: Funktioiden kuvaajien piirtäminen
-- [x] Tehtävä 2: Numeerinen integrointi Newtonin menetelmällä
-- [x] Tehtävä 3: Vektorien ja matriisien toiminnallisuuden ohjelmointi
-- [x] Tehtävä 4: Separated axis theorem
+## Mass Collision
 
-[Fysiikan tehtävät](https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/kurssimateriaali/-/blob/main/assignments/fysiikan_ohjelmoinnin_tehtavat.md):
+https://github.com/user-attachments/assets/3a5c8d1e-465f-4dec-b62c-23ebcde6e797
 
-- [x] Tehtävä 5: Partikkelit
-- [x] Tehtävä 6: Jousivoima
-- [x] Tehtävä 7: Massallinen törmäys
-- [x] Tehtävä 8: Yksinkertainen autopelin fysiikka
-- [x] Harjoitustyö
+## Physics-based Car Controller
 
-Deadline: **31.12.2026 klo 23:59**
+https://github.com/user-attachments/assets/a971fb77-db30-4ae1-bb2c-cb428bd6dead
 
-# Palautukset
+## Convex Mass Collision Physics
 
-- Tehtävät → `submissions/`
-- Tuntityö / omat kokeilut → `notebooks/`
-
-# Kloonaus
-
-```
-git clone https://repo.kamit.fi/ttv24sp/matematiikan-ja-fysiikan-soveltaminen-pelimoottoreissa/opiskelijat/eliassaarenpaa2.git
-```
-
-# Building (Linux)
-
-```
-mkdir build && cd build
-cmake ..
-cmake --build .
-```
+https://github.com/user-attachments/assets/79a836fe-e5f1-42b8-85d4-3c5884e562a0
